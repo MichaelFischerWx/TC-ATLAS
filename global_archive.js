@@ -13596,13 +13596,16 @@ var _gaFLTSOpen = false;
 
 
 // ── SEAR 10-m estimates (experimental) from MLBT's historical record ─────────
-// bin/build_sear_hist.py publishes one file per storm (Atlantic 2008-2025, E/C
-// Pacific 2008-2024) at cdn.tcatlas.org/sear-hist/v1/<ATCF>.json: per-ob arrays
-// t (epoch s), lat, lon, y (10-m kt, 10-s-peak scale, RMW-corrected), r, az.
-// Obs are joined by time (+-20 s) and aircraft position (<= 8 km), so the same
-// code serves 30-s HDOB missions and NOAA's 1-s/10-s HRD files (no tail there).
+// bin/build_sear_hist.py --record v3 publishes one file per storm at
+// cdn.tcatlas.org/sear-hist/v3/detail/<ATCF>.json: per-ob arrays t (epoch s), lat,
+// lon, y (10-m kt, 10-s-peak scale, RMW-corrected), r, az. v3 (2026-12-01) = the
+// SEAR tab's record: HDOB flights on the real-time chain (Stage 1 v6.1 / Stage 2
+// v11), HRD files and vortex-message passes on Stage 1 v4 / Stage 2 v8
+// (sear-hist/v1/ keeps the all-v4/v8 record). Obs are joined by time (+-20 s)
+// and aircraft position (<= 8 km), so the same code serves 30-s HDOB missions
+// and NOAA's 1-s/10-s HRD files (no tail there).
 var _gaSear = null, _gaSearAtcf = null, _gaSearIndex = null, _gaSearIndexReq = null;
-var _GA_SEAR_CDN = 'https://cdn.tcatlas.org/sear-hist/v1/';
+var _GA_SEAR_CDN = 'https://cdn.tcatlas.org/sear-hist/v3/detail/';
 function _gaSearFetch() {
     var atcf = selectedStorm && selectedStorm.atcf_id ? String(selectedStorm.atcf_id).toUpperCase() : null;
     _gaSear = null; _gaSearAtcf = atcf;
@@ -13658,7 +13661,8 @@ function _gaFLUpdateStatus() {
             var w0 = base + (ds0[0].time_sec - 900) * 1000, w1 = base + (ds0[ds0.length - 1].time_sec + 900) * 1000;   // the file's own span +-15 min
             _gaSear.passes.forEach(function (p) {
                 var tp = Date.parse(p.t), v = p.y_corr_kt != null ? p.y_corr_kt : p.y_kt;
-                if (v != null && tp >= w0 && tp <= w1 && (!bestPass || v > bestPass.v)) bestPass = { v: v, p: p };
+                // sear-hist/v3: a pass above its crossing's flight-level maximum (the real-time gate) never counts
+                if (v != null && !p.gate && tp >= w0 && tp <= w1 && (!bestPass || v > bestPass.v)) bestPass = { v: v, p: p };
             });
         }
         var useObs = best && (!bestPass || best.sear_kt >= Math.round(bestPass.v));

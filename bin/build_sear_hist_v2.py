@@ -40,10 +40,21 @@ Output (plain JSON in OUT; --upload gzips each object to R2 under sear-hist/v2/)
   y5  = SEAR's 500-m step (Stage 1, 10-s-peak scale); y = 10-m, 10-s-peak scale, RMW-corrected (the headline,
         = v1 y); y30 = 10-m, 30-s scale; sf = SFMR as reported in the HDOB (shape / sanity reference only)
 
+--record v3 (2026-12-01): the same schema built from the HDOB record RE-SCORED with the real-time chain, Stage 1 v6.1 /
+Stage 2 v11 (MLBT phase1/sear_rescore_v61.py -> phase1/out/sear_v61/, sear_v61_ep/), into ~/Data/sear_hist_v3 and
+sear-hist/v3/. The HRD flight-level files (1998-2007), the extrapolated era before 1997 and the vortex-message (fix)
+passes have no live-feed equivalent and stay on Stage 1 v4 / Stage 2 v8: every flight and pass carries its "chain"
+("v6.1/v11" or "v4/v8"), and the storm carries "chains" and "max_chain". In a storm with v6.1 HDOB flights the maximum
+comes from them and from older-chain (vortex-message) passes with no v6.1 pass within 6 h, the only estimate of that part
+of the storm; other older-chain passes carry "nc" and older-chain flight observations never count there. A row or pass
+above its crossing's own flight-level maximum (the real-time job's gate, "gate") never counts; its row is blank. v6 scores one
+pass at the trained 10-s scale, so its 30-s columns (y30, y_30s_kt) are null rather than a copy of the 10-s value.
+
 Usage:
   python3 bin/build_sear_hist_v2.py [--atcf AL092022 ...]          # build into OUT, no network
   python3 bin/build_sear_hist_v2.py --upload [--atcf ...]          # build, then gzip + upload to R2 (ask first)
   python3 bin/build_sear_hist_v2.py --upload-only                  # upload what OUT already holds
+  python3 bin/build_sear_hist_v2.py --record v3 [...]              # the v6.1 / v11 record (sear-hist/v3/)
 """
 from __future__ import annotations
 
@@ -72,6 +83,30 @@ PREFIX = "sear-hist/v2"
 KT = 1.943844
 MODEL = "SEAR Stage 1 v4 (local RMW, w_rel) / Stage 2 v8, trained through 2024 -- MLBT historical record"
 CHAIN = {"stage1": "v4", "stage2": "v8", "note": "historical record; the real-time job runs Stage 1 v6.1 / Stage 2 v11"}
+SRC_CHAIN = {"hdob_al": "v4/v8", "hdob_ep": "v4/v8", "hrd": "v4/v8", "hrd_pre": "v4/v8", "fix": "v4/v8"}
+NEW_CHAIN = None          # the chain whose flights alone set a storm's maximum when the storm has any (v3: "v6.1/v11")
+OLD_ISOLATED_H = 6.0      # v3: an older-chain pass counts only with no new-chain pass within this many hours
+Y30_NULL = set()          # sources whose 30-s columns are not a separate estimate (v3: the v6.1 HDOB sources)
+# --record v3 (2026-12-01): the HDOB record re-scored with the real-time chain (MLBT ruling 57's v6.1 / v11)
+RECORD_V3 = {
+    "SRC": [("hdob_al", MLBT / "phase1" / "out" / "sear_v61", False, 0, False),
+            ("hdob_ep", MLBT / "phase1" / "out" / "sear_v61_ep", False, 0, False),
+            ("hrd", MLBT / "phase1" / "out" / "sear_hrd_9807", False, 0, True),
+            ("hrd_pre", MLBT / "phase1" / "out" / "sear_hrd_pre_v2", False, 0, True)],
+    "OUT": Path.home() / "Data" / "sear_hist_v3",
+    "PREFIX": "sear-hist/v3",
+    "MODEL": ("SEAR historical record v3: HDOB flights 2007-2025 scored with the real-time chain, Stage 1 v6.1 / Stage 2 v11 "
+              "(trained through 2024); HRD flight-level files 1998-2007, the extrapolated era before 1997 and vortex-message "
+              "passes on Stage 1 v4 / Stage 2 v8 -- MLBT historical record"),
+    "CHAIN": {"hdob": {"stage1": "v6.1", "stage2": "v11",
+                       "note": "the real-time chain (MLBT ruling 57); HDOB record re-scored 2026-12-01 through realtime/sear_rt.py "
+                               "(MLBT phase1/sear_rescore_v61.py); the eye (r/RMW < 0.5) is not scored"},
+              "hrd": {"stage1": "v4", "stage2": "v8", "note": "HRD flight-level files 1998-2007 and before 1997: no live-feed equivalent"},
+              "fix": {"stage1": "v4", "stage2": "v8", "note": "vortex-message maximum flight-level wind (fix operator)"}},
+    "SRC_CHAIN": {"hdob_al": "v6.1/v11", "hdob_ep": "v6.1/v11", "hrd": "v4/v8", "hrd_pre": "v4/v8", "fix": "v4/v8"},
+    "NEW_CHAIN": "v6.1/v11",
+    "Y30_NULL": {"hdob_al", "hdob_ep"},
+}
 GAP_S = 3 * 3600          # a (mission, tail) record splits into flights at gaps longer than this
 # Flight-level MAXIMA (not the arrays) count only the storm's core: within CORE_R_KM of the center with the
 # aircraft between CORE_Z_M. Outside it the record carries G-IV jet-stream winds (Ingrid 2013: 176 kt at 13 km,
@@ -120,6 +155,12 @@ def iso(t):
     return pd.Timestamp(t).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def chain_of(src):
+    """{"chain": ...} for a v3 build (each flight / pass names the chain that scored it); nothing in a v2 build, so a v2
+    rebuild writes the same files as before."""
+    return {"chain": SRC_CHAIN.get(src)} if NEW_CHAIN else {}
+
+
 def flight_kind(src, tail):
     if src.startswith("hdob"):
         return "HDOB 30-s (the reported peak 10-s wind)"
@@ -140,7 +181,9 @@ def load_sources(atcfs):
         meta[name] = {"path": str(src.relative_to(MLBT)),
                       "mtime": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%MZ")}
         flt = [("atcf", "in", list(atcfs))] if atcfs else None
-        s = pd.read_parquet(p, columns=COLS, filters=flt)
+        # v3 sources carry the live job's flight-level gate per row (MLBT sear_rescore_v61.add_fl_gate)
+        s = pd.read_parquet(p, columns=COLS + (["exceeds_fl_cross"] if name in Y30_NULL else []), filters=flt)
+        s["gate"] = s.pop("exceeds_fl_cross").fillna(False).astype(bool) if "exceeds_fl_cross" in s else False
         lm = pd.read_parquet(src / "sear_legmax.parquet")
         if atcfs:
             lm = lm[lm.atcf.isin(atcfs)]
@@ -152,6 +195,8 @@ def load_sources(atcfs):
             wp = s.wl150_peak_ms.to_numpy(float); w = s.stage2_pred_wl150_ms.to_numpy(float)
             s["y"] = np.where(np.isfinite(wp), wl150_to_10m_factor(wp) * wp * corr * KT, s.y)
             s["y30"] = np.where(np.isfinite(w), wl150_to_10m_factor(w) * w * corr * KT, s.y30)
+        if name in Y30_NULL:   # v6: one pass at the 10-s scale; its 30-s column repeats it
+            s["y30"] = np.nan
         s["fl"] = pd.to_numeric(s.flight_level_peak_kt, errors="coerce").fillna(s.wind_ms * KT)
         s = s[np.isfinite(s.aircraft_latitude) & np.isfinite(s.aircraft_longitude)
               & (np.isfinite(s.fl) | np.isfinite(s.y))]
@@ -166,6 +211,10 @@ def load_sources(atcfs):
                                     "pred_10m_ms", "stage2_pred_wl150_ms", "wl150_peak_ms", "wind_ms",
                                     "flight_level_peak_kt"]))
         lm = lm.copy(); lm["extra"] = bool(hrd); lm["src"] = name
+        if name in Y30_NULL:
+            lm["y_30s_kt"] = np.nan
+        # the live job's pass gate: a pass above its crossing's own 10-s flight-level maximum (sear_rt exceeds_fl_max)
+        lm["gate"] = lm.exceeds_fl_max.fillna(False).astype(bool) if "exceeds_fl_max" in lm else False
         legs.append(lm)
         if not hrd:
             hdob_atcf.update(lm.atcf.unique())
@@ -196,9 +245,12 @@ def ibtracs_by_atcf():
 def ibtracs_tracks():
     """sid -> (epoch s array, lat array, lon array) from the repo's IBTrACS track chunks."""
     out = {}
-    for f in sorted(REPO.glob("ibtracs_tracks_*.json")):
-        if f.name.endswith("manifest.json"):
-            continue
+    # the manifest's chunk list: the glob also matches the packed page copies (ibtracs_tracks_p*.json, f27beafa),
+    # which hold another layout
+    man = REPO / "ibtracs_tracks_manifest.json"
+    files = ([REPO / c for c in json.load(open(man)).get("chunks", [])] if man.exists()
+             else [f for f in sorted(REPO.glob("ibtracs_tracks_*.json")) if re.fullmatch(r"ibtracs_tracks_\d+\.json", f.name)])
+    for f in files:
         for sid, pts in json.load(open(f)).items():
             t = np.array([pd.Timestamp(p["t"] + ("" if p["t"].endswith("Z") else "Z")).timestamp() for p in pts])
             lo = np.unwrap(np.radians([p["lo"] for p in pts]))
@@ -303,6 +355,8 @@ def build(a):
         for mis, tail, src, ix, t0, t1 in (split_flights(g) if len(g) else []):
             h = g.loc[ix]
             yy = h.y.to_numpy(float); ff = h.fl.to_numpy(float)
+            gg = h.gate.to_numpy(bool) if "gate" in h else np.zeros(len(h), dtype=bool)
+            yok = np.where(gg, np.nan, yy)          # gated rows never set a maximum
             ffs = ff[core_mask(h)]
             key = safe_key(pd.Timestamp(t0, unit="s").strftime("%Y%m%dT%H%M"), tail, mis)
             z = h.aircraft_height_km.to_numpy(float) * 1000
@@ -310,20 +364,21 @@ def build(a):
             interp = isc is not None and isc >= INTERP_MIN
             kind = ("HRD flight-level file: about 1-minute values filled in to 10 s, so peaks are understated"
                     if interp else flight_kind(src, tail))
-            flights.append({"key": key, "mission": mis, "tail": tail, "src": src, "kind": kind,
+            flights.append({"key": key, "mission": mis, "tail": tail, "src": src, "kind": kind, **chain_of(src),
                             **({"interp": True} if interp else {}),
-                            "t0": t0, "t1": t1, "n": int(len(h)), "n_scored": int(np.isfinite(yy).sum()),
+                            "t0": t0, "t1": t1, "n": int(len(h)), "n_scored": int(np.isfinite(yok).sum()),
                             "fl_max_kt": int(round(ffs.max())) if len(ffs) else None,
-                            "y_max_kt": int(round(np.nanmax(yy))) if np.isfinite(yy).any() else None,
+                            "y_max_kt": int(round(np.nanmax(yok))) if np.isfinite(yok).any() else None,
+                            **({"n_gate": int(gg.sum())} if gg.any() else {}),
                             "pass_max_kt": None, "n_passes": 0,
                             "z_med_m": int(round(np.nanmedian(z))) if np.isfinite(z).any() else None})
             fl_files.append((key, {"atcf": atcf, "key": key, "mission": mis, "tail": tail, "src": src,
-                                   "kind": kind, **({"interp": True} if interp else {}),
+                                   "kind": kind, **chain_of(src), **({"interp": True} if interp else {}),
                                    "obs": {"t": (h.observation_time_utc.astype("int64") // 10**9).tolist(),
                                            "lat": arr(h.aircraft_latitude, 3), "lon": arr(h.aircraft_longitude, 3),
                                            "fl": arr(ff, 0), "z": arr(z, 0), "p": arr(h.fl_pres_mb, 1),
                                            "y5": arr(h.stage1_peak_500m_ms.to_numpy(float) * KT, 0),
-                                           "y": arr(yy, 0), "y30": arr(h.y30, 0),
+                                           "y": arr(yok, 0), "y30": arr(h.y30, 0),          # a gated row (v3) is blank: its pass stays listed, flagged
                                            "r": arr(h.radius_km, 1), "az": arr(h.azimuth_deg, 0),
                                            "rr": arr(h.r_over_rmw, 2), "sf": arr(h.sfmr_kt, 0)}}))
 
@@ -354,7 +409,7 @@ def build(a):
             sc = float(row.y / row.y_old) if row is not None and row.y_old and np.isfinite(row.y_old) else 1.0
             tail = None if row is None else str(row["tail"])
             passes.append({"t": iso(p.time), "src": "hrd" if p.extra else "hdob", "mission": p.mission, "tail": tail,
-                           "f": flight_of(tp, p.mission, tail),
+                           **chain_of(p.src), "f": flight_of(tp, p.mission, tail),
                            "lat": None if row is None else fnum(row.aircraft_latitude, 3),
                            "lon": None if row is None else fnum(row.aircraft_longitude, 3),
                            "r": None if row is None else fnum(row.radius_km, 1),
@@ -364,7 +419,8 @@ def build(a):
                            # SEAR can peak where the flight-level wind is well below its peak: Katrina 2005 17:44 UTC)
                            "fl_peak_kt": fnum(pass_peak(p), 0), "fl_at_kt": fnum(p.fl_kt, 0),
                            "rmw_km": fnum(p.rmw_km), "r_over_rmw": fnum(p.r_over_rmw, 2),
-                           "height_km": fnum(getattr(p, "height_km", None), 2)})
+                           "height_km": fnum(getattr(p, "height_km", None), 2),
+                           **({"gate": True} if bool(getattr(p, "gate", False)) else {})})
         if atcf in FX:
             f = drop_repeats(FX[atcf])
             if len(L):
@@ -381,29 +437,48 @@ def build(a):
             for p in f.sort_values("t").itertuples():
                 tp = int(p.t.timestamp())
                 passes.append({"t": iso(p.t), "src": "fix-" + str(p.src).lower(), "mission": None, "tail": None,
+                               **chain_of("fix"),
                                "f": flight_of(tp), "lat": fnum(p.lat, 3), "lon": None, "r": fnum(p.radius_km, 1), "az": None,
                                "y_kt": fnum(p.y_kt), "y_corr_kt": fnum(p.y_corr_kt), "y_30s_kt": None,
                                "fl_peak_kt": fnum(p.v_peak_kt, 0), "rmw_km": fnum(p.rmw_km), "r_over_rmw": fnum(p.r_over_rmw, 2),
                                "height_km": fnum(p.height_km, 2)})
         passes.sort(key=lambda q: q["t"])
+        # v3: in a storm with flights on the new chain, an older-chain pass (a vortex-message pass) counts toward the
+        # maximum only where no new-chain pass lies within OLD_ISOLATED_H -- where it is the only estimate of that part of
+        # the storm (Gabrielle 2025: no HDOB at its peak). Older-chain flight observations never count there. Passes left
+        # out for that reason carry "nc"; a row or pass above its crossing's own flight-level maximum (the live gate,
+        # "gate") never counts at all.
+        row_chain = np.array([SRC_CHAIN.get(s) for s in g.src], dtype=object) if len(g) else np.array([], dtype=object)
+        has_new = NEW_CHAIN is not None and (bool((row_chain == NEW_CHAIN).any()) or any(q.get("chain") == NEW_CHAIN for q in passes))
+        if has_new:
+            tn = np.array([pd.Timestamp(q["t"]).timestamp() for q in passes if q.get("chain") == NEW_CHAIN and not q.get("gate")])
+            for q in passes:
+                if q.get("chain") != NEW_CHAIN and tn.size and np.min(np.abs(tn - pd.Timestamp(q["t"]).timestamp())) <= OLD_ISOLATED_H * 3600:
+                    q["nc"] = True
+        counts = lambda q: not q.get("gate") and not q.get("nc")   # noqa: E731
         for q in passes:
             if q["f"] is None or q["y_corr_kt"] is None:
                 continue
             fr = flights[q["f"]]
             fr["n_passes"] += 1
-            fr["pass_max_kt"] = max(fr["pass_max_kt"] or 0, q["y_corr_kt"])
-        pmax = max((q["y_corr_kt"] for q in passes if q["y_corr_kt"] is not None), default=None)
-        omax = int(round(np.nanmax(y))) if scored.any() else None
+            if counts(q):
+                fr["pass_max_kt"] = max(fr["pass_max_kt"] or 0, q["y_corr_kt"])
+        gate_rows = g.gate.to_numpy(bool) if (len(g) and "gate" in g) else np.zeros(len(g), dtype=bool)
+        ymask = scored & ((row_chain == NEW_CHAIN) if has_new else True) & ~gate_rows
+        pmax = max((q["y_corr_kt"] for q in passes if q["y_corr_kt"] is not None and counts(q)), default=None)
+        omax = int(round(np.nanmax(y[ymask]))) if ymask.any() else None
         cand = [v for v in (pmax, omax) if v is not None]
         if not cand:
             continue
         mx = int(round(max(cand)))
-        src_mx = "obs" if (omax is not None and omax >= (pmax or -1)) else next(q["src"] for q in passes if q["y_corr_kt"] == pmax)
+        src_mx = "obs" if (omax is not None and omax >= (pmax or -1)) else next(q["src"] for q in passes if q["y_corr_kt"] == pmax and counts(q))
         if src_mx == "obs":                    # where the maximum is: the landing map puts the storm there
-            k = int(np.nanargmax(np.where(scored, y, -np.inf)))
+            k = int(np.nanargmax(np.where(ymask, y, -np.inf)))
             at = {"t": int(T[k]), "lat": fnum(g.aircraft_latitude.iloc[k], 2), "lon": fnum(g.aircraft_longitude.iloc[k], 2)}
+            max_chain = row_chain[k]
         else:
-            q = next(q for q in passes if q["y_corr_kt"] == pmax)
+            q = next(q for q in passes if q["y_corr_kt"] == pmax and counts(q))
+            max_chain = q.get("chain")
             at = {"t": int(pd.Timestamp(q["t"]).timestamp()), "lat": fnum(q["lat"], 2), "lon": fnum(q["lon"], 2)}
             if at["lon"] is None:              # a fix pass has no aircraft position: the best-track center then
                 bp = bt_pos(tracks, names.get(atcf, {}).get("sid"), at["t"])
@@ -419,8 +494,10 @@ def build(a):
                 flmax, fl_src = int(round(v)), "vdm"
         era = "extrapolated" if int(atcf[-4:]) < 1997 else "trained"   # SEAR training data start 1997 (ruling 54)
         nm = names.get(atcf, {})
+        chains = sorted({c for c in list(row_chain) + [q.get("chain") for q in passes] if c})
         out = {"atcf": atcf, "name": nm.get("name"), "year": nm.get("year") or int(atcf[-4:]), "sid": nm.get("sid"),
                "basin": nm.get("basin"), "schema": 2, "model": MODEL, "chain": CHAIN, "era": era,
+               **({"chains": chains, "max_chain": max_chain} if NEW_CHAIN else {}),
                "max_kt": mx, "max_src": src_mx, "max_at": at, "obs_max_kt": omax, "pass_max_kt": pmax,
                "fl_max_kt": flmax, "fl_max_src": fl_src,
                "flights": flights, "passes": passes,
@@ -437,7 +514,7 @@ def build(a):
         (OUT / f"{atcf}.json").write_text(raw); nb += len(raw)
         total += nb
         index["storms"][atcf] = {"name": nm.get("name"), "year": out["year"], "sid": nm.get("sid"), "basin": nm.get("basin"),
-                                 "era": era, "max_kt": mx, "max_src": src_mx, "max_at": at,
+                                 "era": era, "max_kt": mx, "max_src": src_mx, "max_at": at, **({"max_chain": max_chain, "chains": chains} if NEW_CHAIN else {}),
                                  "fl_max_kt": flmax, "fl_max_src": fl_src,
                                  "n_flights": len(flights), "n_passes": len(passes),
                                  "t0": flights[0]["t0"] if flights else (int(pd.Timestamp(passes[0]["t"]).timestamp()) if passes else None)}
@@ -476,13 +553,19 @@ def upload(atcfs):
 
 
 def main() -> int:
-    global OUT
+    global OUT, SRC, PREFIX, MODEL, CHAIN, SRC_CHAIN, NEW_CHAIN, Y30_NULL
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--atcf", nargs="*")
     ap.add_argument("--upload", action="store_true", help="after building, gzip + upload to R2")
     ap.add_argument("--upload-only", action="store_true", help="upload OUT as it is, no rebuild")
     ap.add_argument("--out", help=f"build directory (default {OUT})")
+    ap.add_argument("--record", choices=["v2", "v3"], default="v2",
+                    help="v2: the Stage 1 v4 / Stage 2 v8 record (sear-hist/v2); v3: HDOB re-scored with v6.1 / v11 (sear-hist/v3)")
     a = ap.parse_args()
+    if a.record == "v3":
+        SRC, OUT, PREFIX = RECORD_V3["SRC"], RECORD_V3["OUT"], RECORD_V3["PREFIX"]
+        MODEL, CHAIN, SRC_CHAIN = RECORD_V3["MODEL"], RECORD_V3["CHAIN"], RECORD_V3["SRC_CHAIN"]
+        NEW_CHAIN, Y30_NULL = RECORD_V3["NEW_CHAIN"], RECORD_V3["Y30_NULL"]
     if a.out:
         OUT = Path(a.out).expanduser()
     if not a.upload_only:

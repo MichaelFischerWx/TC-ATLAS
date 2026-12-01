@@ -8,11 +8,16 @@
  * the flight-level wind and SEAR's estimate along it, as a time series plus a
  * map or storm-relative plan view, with the pass maxima marked.
  *
- * Data: cdn.tcatlas.org/sear-hist/v2/ (bin/build_sear_hist_v2.py), a storm
- * file + one file per flight. v1 (one file per storm, scored obs only) stays
- * where it is for the Storm Detail recon section. The record is scored with
- * the record's own chain (Stage 1 v4 / Stage 2 v8); the real-time product has
- * run Stage 1 v6.1 / Stage 2 v11 since 29 Sep 2026. Never label this as v6.1.
+ * Data: cdn.tcatlas.org/sear-hist/v3/ (bin/build_sear_hist_v2.py --record v3), a
+ * storm file + one file per flight. v3 (2026-12-01): the HDOB flights (2007-2025)
+ * are re-scored with the real-time chain, Stage 1 v6.1 / Stage 2 v11 (MLBT
+ * phase1/sear_rescore_v61.py); the HRD flight-level files, the era before 1997 and
+ * the vortex-message passes keep Stage 1 v4 / Stage 2 v8. Each flight and pass names
+ * its chain; a storm with HDOB flights takes its maximum from them alone, and a pass
+ * above its crossing's own flight-level maximum (the real-time job's gate) never
+ * counts. sear-hist/v2/ (all Stage 1 v4 / Stage 2 v8) stays published; this file
+ * reads either (renderVersion follows index.chain). The Storm Detail recon section
+ * reads the v1-schema twin at sear-hist/v3/detail/.
  *
  * Standing rules carried into the UI: SFMR is a shape / sanity reference only
  * (never a target), best track is a comparison (never a target).
@@ -27,9 +32,9 @@
 
     var qs = new URLSearchParams(location.search);
     var LOCALHOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v2';
-    var LOCAL_ROOT = 'sear-hist/v2';
-    /* A dev server reads the local build (sear-hist/v2 -> ~/Data/sear_hist_v2)
+    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v3';
+    var LOCAL_ROOT = 'sear-hist/v3';
+    /* A dev server reads the local build (sear-hist/v3 -> ~/Data/sear_hist_v3)
        and falls back to the CDN when there is none. ?sear=<base> overrides,
        on a local host only: it picks where every rendered string comes from. */
     var _ov = LOCALHOST ? (qs.get('sear') || '').replace(/\/+$/, '') : '';
@@ -46,6 +51,7 @@
     ];
     var Z_LABELS = ['<0.5', '0.5–1', '1–2', '2–3', '3–4.5', '4.5–6.5', '6.5–9', '≥9'];
     var MISSING = -9999;
+    var NEWC = null;   // sear-hist/v3: the real-time chain's label ("v6.1/v11"), set from index.chain in renderVersion
     var GREY = '#9ca3af';
 
     function $(id) { return document.getElementById(id); }
@@ -159,7 +165,8 @@
         { k: 'fl', label: 'Flight level', on: true },
         { k: 'y5', label: 'SEAR 500 m', on: false, title: 'SEAR’s first step: the flight-level wind brought down to 500 m (radar-taught)' },
         { k: 'y', label: 'SEAR 10-m', on: true },
-        { k: 'y30', label: '30-s scale', on: false, title: 'SEAR 10-m on the 30-s averaging scale (the headline is on the 10-s-peak scale)' },
+        { k: 'y30', label: '30-s scale', on: false, title: 'SEAR 10-m on the 30-s averaging scale (the headline is on the 10-s-peak scale). ' +
+            'Earlier-chain flights only: the real-time chain scores the 10-s peak alone' },
         { k: 'sf', label: 'SFMR', on: false, title: 'SFMR as reported in the HDOB: a shape and sanity reference only, not a calibration target' },
         { k: 'bt', label: 'Best track', on: true, title: 'Best-track maximum wind, for comparison only (SEAR is not fitted to it)' },
         { k: 'r', label: 'Radius', on: true, axis: true, title: 'Distance from the storm center (right axis)' },
@@ -239,17 +246,33 @@
         var el = $('gsr-ver'), src = (index && index.sources) || {};
         var d = function (k) { return src[k] && src[k].mtime ? src[k].mtime.slice(0, 10) : '?'; };
         var built = index && index.generated ? index.generated.slice(0, 10) : '?';
-        el.title = 'SEAR historical record, scored with the record’s model chain (Stage 1 v4 / Stage 2 v8). ' +
-            'The real-time SEAR product has run a newer chain (Stage 1 v6.1 / Stage 2 v11) since 29 Sep 2026, so ' +
-            'its values for the same flight can differ.\nBuilt ' + built + ' from MLBT record files: Atlantic HDOB ' +
+        /* sear-hist/v3 (index.chain.hdob): the HDOB flights carry the real-time chain, the rest the earlier one;
+           a v2 index (index.chain.stage1) is the earlier chain throughout */
+        var ch = (index && index.chain) || {}, v3 = !!ch.hdob;
+        NEWC = v3 ? ch.hdob.stage1 + '/' + ch.hdob.stage2 : null;
+        var cs = function (c, d1, d2) { return 'Stage 1 ' + ((c && c.stage1) || d1) + ' / Stage 2 ' + ((c && c.stage2) || d2); };
+        var csH = function (c, d1, d2) {
+            return 'Stage&nbsp;1&nbsp;' + esc((c && c.stage1) || d1) + ' / Stage&nbsp;2&nbsp;' + esc((c && c.stage2) || d2);
+        };
+        el.title = (v3
+            ? 'SEAR historical record. HDOB flights (2007–2025) are scored with the real-time chain (' + cs(ch.hdob, 'v6.1', 'v11') +
+              '); the HRD flight-level files (1998–2007), the era before 1997 and the vortex-message passes keep the earlier chain (' +
+              cs(ch.hrd, 'v4', 'v8') + ').'
+            : 'SEAR historical record, scored with the record’s model chain (Stage 1 v4 / Stage 2 v8). ' +
+              'The real-time SEAR product has run a newer chain (Stage 1 v6.1 / Stage 2 v11) since 29 Sep 2026, so ' +
+              'its values for the same flight can differ.') +
+            '\nBuilt ' + built + ' from MLBT record files: Atlantic HDOB ' +
             d('hdob_al') + ', Pacific HDOB ' + d('hdob_ep') + ', HRD 1998–2007 ' + d('hrd') + ', HRD before 1997 ' +
             d('hrd_pre') + ', VDM-fix passes ' + d('fix') + '.';
         el.setAttribute('aria-label', el.title);
         var m = $('gsr-about-model');
         if (m && !m.dataset.v) {
             m.dataset.v = '1';
-            m.insertAdjacentHTML('beforeend', ' <span class="gra-about-note">(Record: Stage&nbsp;1&nbsp;v4 / ' +
-                'Stage&nbsp;2&nbsp;v8. Real time: Stage&nbsp;1&nbsp;v6.1 / Stage&nbsp;2&nbsp;v11.)</span>');
+            m.insertAdjacentHTML('beforeend', v3
+                ? ' <span class="gra-about-note">(HDOB flights: ' + csH(ch.hdob, 'v6.1', 'v11') + ', as in real time. ' +
+                  'HRD files, before 1997 and vortex-message passes: ' + csH(ch.hrd, 'v4', 'v8') + '.)</span>'
+                : ' <span class="gra-about-note">(Record: Stage&nbsp;1&nbsp;v4 / ' +
+                  'Stage&nbsp;2&nbsp;v8. Real time: Stage&nbsp;1&nbsp;v6.1 / Stage&nbsp;2&nbsp;v11.)</span>');
         }
     }
 
@@ -669,7 +692,9 @@
             return '<div class="gra-item gsr-fitem' + (k === fIdx ? ' active' : '') + '" data-f="' + k + '" role="button" tabindex="0">' +
                 '<div class="gra-it-main"><div class="gra-nm">' + esc(flightSpan(f)) + '</div>' +
                 '<div class="gra-meta"><span>' + esc(tailName(f.tail)) + '</span><span>' + esc(kindShort(f)) +
-                (f.n_passes ? ' · ' + f.n_passes + ' pass' + (f.n_passes === 1 ? '' : 'es') : '') + '</span></div></div>' +
+                (f.n_passes ? ' · ' + f.n_passes + ' pass' + (f.n_passes === 1 ? '' : 'es') : '') +
+                (olderChain(f) ? ' · <span title="Scored with the earlier model chain (Stage 1 v4 / Stage 2 v8); its observations do not set this storm’s maximum">earlier chain</span>' : '') +
+                '</span></div></div>' +
                 '<div class="gra-it-vals"><div class="gra-num gsr-num">' + (v ? '<b>' + r0(v) + '</b> kt' : '<span class="gsr-none">not scored</span>') + '</div>' +
                 '<div class="gra-num"' + flTitle('flight') + '>FL ' + r0(f.fl_max_kt) + '</div></div></div>';
         }).join('');
@@ -856,12 +881,24 @@
        A vortex-message pass: the one wind the message reports, at the center-fix time. */
     function passLines(p) {
         var rm = p.rmw_km != null ? ' · RMW ' + Math.round(p.rmw_km) + ' km' : '';
-        if (isFix(p)) return ['Vortex message, center fix ' + utc(p.t, { date: false }),
+        var out = isFix(p) ? ['Vortex message, center fix ' + utc(p.t, { date: false }),
             'From its max flight-level wind ' + r0(p.fl_peak_kt) + ' kt' + rm,
-            'When and where that wind was measured is not in the message'];
-        var at = p.fl_at_kt != null && Math.round(p.fl_at_kt) !== Math.round(p.fl_peak_kt)
-            ? ', ' + r0(p.fl_at_kt) + ' kt where SEAR peaks' : '';
-        return ['Flight level: peak ' + r0(p.fl_peak_kt) + ' kt' + at + rm];
+            'When and where that wind was measured is not in the message'] : null;
+        if (!out) {
+            var at = p.fl_at_kt != null && Math.round(p.fl_at_kt) !== Math.round(p.fl_peak_kt)
+                ? ', ' + r0(p.fl_at_kt) + ' kt where SEAR peaks' : '';
+            out = ['Flight level: peak ' + r0(p.fl_peak_kt) + ' kt' + at + rm];
+        }
+        /* sear-hist/v3: the real-time job's pass gate (a 10-m value above the crossing's own flight-level maximum),
+           and the earlier chain where the storm's HDOB flights carry the real-time one: drawn, never counted */
+        if (p.gate) out.push('Above this crossing’s flight-level maximum: not counted in any maximum');
+        if (olderChain(p)) out.push('Earlier model chain (Stage 1 v4 / Stage 2 v8)' +
+            (p.nc ? ': an HDOB pass within 6 h covers this time, so it is not counted' : ''));
+        return out;
+    }
+    /* an earlier-chain flight or pass in a storm whose HDOB flights carry the real-time chain (NEWC, from index.chain) */
+    function olderChain(x) {
+        return !!(NEWC && x && x.chain && x.chain !== NEWC && storm && storm.chains && storm.chains.indexOf(NEWC) >= 0);
     }
     function passTip(p) {
         if (!p) return '';
