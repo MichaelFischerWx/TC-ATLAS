@@ -178,6 +178,12 @@ def build(a):
     for atcf in sorted(set(SG) | set(LG)):
         g = SG.get(atcf, S.iloc[0:0]).reset_index(drop=True)
         L = LG.get(atcf, Lall.iloc[0:0]).sort_values("t")
+        # a vortex message carries its mission's maximum wind into later messages (Andrew 1992: 170 kt at 15:27, 16:48 and
+        # 17:53 UTC): keep the first of each run of the same value, as the published record does (build_sear_hist_v2)
+        fxr = L[L.src == "fix"]
+        if len(fxr):
+            keep = V2.drop_repeats(fxr.assign(v_peak_kt=fxr.fl_peak_kt, src=fxr.fix_source.astype(str))).index
+            L = L[(L.src != "fix") | L.index.isin(keep)]
         T = (g.observation_time_utc.astype("int64").to_numpy() // 10**9) if len(g) else np.array([], dtype=np.int64)
         year = int(atcf[4:8])
         era = "extrapolated" if year < 1997 else "trained"
