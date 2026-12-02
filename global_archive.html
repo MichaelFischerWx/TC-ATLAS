@@ -93,7 +93,7 @@
     <link rel="preload" as="script" href="assets/vendor/maplibre5/maplibre-gl.js?v=5.24.0">
 
     <link rel="stylesheet" href="tc_radar_styles.css?v=20261119dl1">
-    <link rel="stylesheet" href="global_archive_styles.css?v=20261115ctx1">
+    <link rel="stylesheet" href="global_archive_styles.css?v=20261202sear5">
 </head>
 <body>
     <a href="#global-main" class="skip-link" aria-label="Skip to main content">Skip to main content</a>
@@ -1593,7 +1593,7 @@
         </section>
 
         <!-- TAB 5: SEAR (experimental 10-m wind from reconnaissance flight-level wind).
-             global_archive_sear.js; data = cdn.tcatlas.org/sear-hist/v4/ (bin/build_sear_hist_v4.py). -->
+             global_archive_sear.js; data = cdn.tcatlas.org/sear-hist/v5/ (bin/build_sear_hist_v5.py). -->
         <section id="tab-sear" class="ga-tab-content" role="tabpanel">
             <div class="gra-toolbar gsr-toolbar">
                 <div class="gra-tgroup gsr-tg-flight">
@@ -1774,6 +1774,7 @@
                             <h3 class="gra-side-title" id="gsr-st-name">&mdash;</h3>
                             <div id="gsr-st-sub" class="gra-sub"></div>
                             <div class="gsr-tiles" id="gsr-tiles"></div>
+                            <div id="gsr-likely" class="gsr-likely" hidden></div>
                         </div>
                         <div class="gsr-life-wrap">
                             <div class="gsr-sec-h">Pass maxima through the storm&rsquo;s life</div>
@@ -1850,6 +1851,6 @@
     <script defer src="coast_tiles.js?v=20261111c1"></script>
     <script defer src="global_archive_ghostra.js?v=20261111c1"></script>
     <!-- SEAR tab: boots on switchTab('sear'), like the GHOST tab. -->
-    <script defer src="global_archive_sear.js?v=20261202sear4"></script>
+    <script defer src="global_archive_sear.js?v=20261202sear5"></script>
 </body>
 </html>

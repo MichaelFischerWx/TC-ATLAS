@@ -8,7 +8,7 @@
  * the flight-level wind and SEAR's estimate along it, as a time series plus a
  * map or storm-relative plan view, with the pass maxima marked.
  *
- * Data: cdn.tcatlas.org/sear-hist/v4/ (bin/build_sear_hist_v4.py), a storm file +
+ * Data: cdn.tcatlas.org/sear-hist/v5/ (bin/build_sear_hist_v5.py = the v4 record plus the separate 'likely strongest wind'), a storm file +
  * one file per flight. v4 (2026-12-02): every flight 1976-2025 and every vortex
  * message 1989-2025 on the real-time chain (Stage 1 v6.1 / Stage 2 v11) with the
  * training's ERA5 environment; each flight and pass names its feed (f.feed / p.feed,
@@ -33,8 +33,8 @@
 
     var qs = new URLSearchParams(location.search);
     var LOCALHOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v4';
-    var LOCAL_ROOT = 'sear-hist/v4';
+    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v5';
+    var LOCAL_ROOT = 'sear-hist/v5';
     /* A dev server reads the local build (sear-hist/v4 -> ~/Data/sear_hist_v4)
        and falls back to the CDN when there is none. ?sear=<base> overrides,
        on a local host only: it picks where every rendered string comes from. */
@@ -235,7 +235,7 @@
                 var s = j.storms[a];
                 var r = { atcf: a, name: s.name, year: s.year, sid: s.sid, basin: s.basin, era: s.era,
                     max_kt: s.max_kt, max_src: s.max_src, at: s.max_at || null, fl_max_kt: s.fl_max_kt, fl_src: s.fl_max_src || null,
-                    cal: s.max_cal || null, range: s.max_range || null,
+                    cal: s.max_cal || null, range: s.max_range || null, lk: s.lk || null,
                     n_flights: s.n_flights || 0, n_passes: s.n_passes || 0 };
                 r.label = stormLabel(r);
                 r.hay = (r.label + ' ' + a + ' ' + (s.name || '')).toLowerCase();
@@ -649,6 +649,9 @@
                 j.fl_max_src === 'vdm' ? 'from a vortex message' : 'within 250 km, below 5 km'],
             ['Best-track peak', '<b>' + r0(bt) + '</b> kt', 'comparison only']
         ];
+        var lk = j.lk;
+        if (lk && lk.kt != null) tiles.splice(1, 0, ['Likely strongest <span class="gsr-trial">trial</span>', '<b class="gsr-lk">' + r0(lk.kt) + '</b> kt',
+            '90% range ' + r0(lk.lo) + '\u2013' + r0(lk.hi) + ' \u00b7 ' + lk.n + (lk.n === 1 ? ' pass' : ' passes')]);
         $('gsr-tiles').innerHTML = tiles.map(function (t) {
             return '<div class="gsr-tile"><span class="gsr-tl">' + t[0] + '</span><span class="gsr-tv">' + t[1] +
                 '</span><span class="gsr-tsub">' + t[2] + '</span></div>';
@@ -658,10 +661,34 @@
               (j.max_cal === 'message' ? ' One calibrated point from the vortex message’s maximum flight-level wind.' : '') + '</div>' : '') +
             (j.era === 'extrapolated'
             ? '<div class="gsr-era">Before 1997: outside SEAR’s training era (older aircraft navigation), so these are extrapolations.</div>' : '');
+        renderLikely(j);
         $('gsr-fl-n').textContent = j.flights.length ? '(' + j.flights.length + ')' : '';
         renderFlights();
         fillFlightSelect();
         renderLife();
+    }
+    /* The separate 'likely strongest wind' (trial, sear-hist/v5): never replaces the SEAR maximum. */
+    function shortUtc(m) {
+        var d = new Date(m), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+        return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+    }
+    function renderLikely(j) {
+        var el = $('gsr-likely'); if (!el) return;
+        var w = j.likely || [], lk = j.lk || {};
+        if (!w.length && lk.kt == null) {
+            el.innerHTML = lk.why ? '<div class="gsr-era">Likely strongest wind: not given (' + esc(lk.why) + ').</div>' : '';
+            el.hidden = !lk.why; return;
+        }
+        el.hidden = false;
+        var why = lk.kt == null && lk.why ? '<div class="gsr-era">No storm-level likely value: ' + esc(lk.why) + '.</div>' : '';
+        var rows_ = w.map(function (x) {
+            return '<tr><td class="gsr-nw">' + esc(shortUtc(ms(x.t0))) + '<div class="gsr-pl">' + esc(x.planes) + '</div></td><td class="num">' + x.n + '</td><td class="num">' + r0(x.seen) +
+                '</td><td class="num"><b>' + r0(x.kt) + '</b></td><td class="num">' + r0(x.lo) + '\u2013' + r0(x.hi) + '</td></tr>';
+        }).join('');
+        el.innerHTML = why + '<details class="gsr-likely-d"><summary>Likely strongest wind by 6-hour period <span class="gsr-trial">trial</span> <span class="gsr-tsub">(' + w.length + ')</span></summary>' +
+            '<table class="gsr-likely-t"><thead><tr><th>Start (UTC)</th><th class="num">Passes</th><th class="num">SEAR max</th><th class="num">Likely</th><th class="num">90% range</th></tr></thead><tbody>' + rows_ + '</tbody></table>' +
+            '<p class="gsr-tsub">What about four more passes would likely show: SEAR\u2019s strongest wind in the period, plus what the planes probably missed. It depends on the number of passes and where they were relative to storm motion and wind shear. ' +
+            'The range starts at the wind SEAR already saw and includes intensity change in the 6 hours and SEAR\u2019s own scatter. It says whether the planes probably missed a stronger pass, not whether SEAR reads low along the track. Not the storm\u2019s true peak, and not an official estimate.</p></details>';
     }
     function btTrack(r) {
         var g = GA();

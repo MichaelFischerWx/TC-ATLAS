@@ -4422,6 +4422,19 @@ input[type="range"].ga-range::-moz-range-thumb {
 .gsr-tv b { font-size: 1rem; color: var(--text); font-weight: 600; }
 .gsr-tv b.gsr-pk { color: #be185d; }
 :root[data-theme="dark"] .gsr-tv b.gsr-pk { color: #f472b6; }
+.gsr-tiles:has(.gsr-lk) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gsr-trial { font-size: 0.5625rem; font-weight: 600; border: 1px solid currentColor; border-radius: var(--radius-sm); padding: 0 4px; opacity: .8; }
+.gsr-tile:has(.gsr-lk) .gsr-tsub { white-space: normal; }
+.gsr-tile:has(.gsr-lk) .gsr-tl { white-space: normal; }
+.gsr-likely { margin: 8px 0 2px; }
+.gsr-likely-d summary { cursor: pointer; font-size: 0.75rem; font-weight: 600; color: var(--text); padding: 4px 0; }
+.gsr-likely-d p { font-size: 0.625rem; color: var(--text-dim); line-height: 1.4; margin: 6px 0 2px; }
+.gsr-likely-t { width: 100%; border-collapse: collapse; font-size: 0.6875rem; margin: 4px 0; }
+.gsr-likely-t th, .gsr-likely-t td { padding: 3px 4px; border-bottom: 1px solid var(--border-light); }
+.gsr-likely-t th { text-align: left; font-weight: 600; color: var(--slate); }
+.gsr-likely-t th.num, .gsr-likely-t td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gsr-likely-t .gsr-nw { white-space: nowrap; }
+.gsr-likely-t .gsr-pl { font-size: 0.625rem; color: var(--text-dim); white-space: normal; }
 .gsr-tile .gsr-tsub { font-size: 0.5625rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gsr-era {
     grid-column: 1 / -1; font-size: 0.6875rem; line-height: 1.4; padding: 6px 8px; border-radius: var(--radius-lg);
