@@ -8,16 +8,17 @@
  * the flight-level wind and SEAR's estimate along it, as a time series plus a
  * map or storm-relative plan view, with the pass maxima marked.
  *
- * Data: cdn.tcatlas.org/sear-hist/v3/ (bin/build_sear_hist_v2.py --record v3), a
- * storm file + one file per flight. v3 (2026-12-01): the HDOB flights (2007-2025)
- * are re-scored with the real-time chain, Stage 1 v6.1 / Stage 2 v11 (MLBT
- * phase1/sear_rescore_v61.py); the HRD flight-level files, the era before 1997 and
- * the vortex-message passes keep Stage 1 v4 / Stage 2 v8. Each flight and pass names
- * its chain; a storm with HDOB flights takes its maximum from them alone, and a pass
- * above its crossing's own flight-level maximum (the real-time job's gate) never
- * counts. sear-hist/v2/ (all Stage 1 v4 / Stage 2 v8) stays published; this file
- * reads either (renderVersion follows index.chain). The Storm Detail recon section
- * reads the v1-schema twin at sear-hist/v3/detail/.
+ * Data: cdn.tcatlas.org/sear-hist/v4/ (bin/build_sear_hist_v4.py), a storm file +
+ * one file per flight. v4 (2026-12-02): every flight 1976-2025 and every vortex
+ * message 1989-2025 on the real-time chain (Stage 1 v6.1 / Stage 2 v11) with the
+ * training's ERA5 environment; each flight and pass names its feed (f.feed / p.feed,
+ * short form f.kshort), centre (p.center) and environment (p.env). Values from
+ * 1-minute data are calibrated (cal "1-min", shown with an asterisk) and vortex-
+ * message values carry their range (p.y_range); a message pass that does not count
+ * carries nc + nc_why. A pass above its crossing's own flight-level maximum (the
+ * real-time job's gate) never counts. v3 (index.chain.hdob) and v2 (index.chain.stage1)
+ * still read (renderVersion follows index.chain). The Storm Detail recon section
+ * reads the v1-schema twin at sear-hist/v4/detail/.
  *
  * Standing rules carried into the UI: SFMR is a shape / sanity reference only
  * (never a target), best track is a comparison (never a target).
@@ -32,9 +33,9 @@
 
     var qs = new URLSearchParams(location.search);
     var LOCALHOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v3';
-    var LOCAL_ROOT = 'sear-hist/v3';
-    /* A dev server reads the local build (sear-hist/v3 -> ~/Data/sear_hist_v3)
+    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v4';
+    var LOCAL_ROOT = 'sear-hist/v4';
+    /* A dev server reads the local build (sear-hist/v4 -> ~/Data/sear_hist_v4)
        and falls back to the CDN when there is none. ?sear=<base> overrides,
        on a local host only: it picks where every rendered string comes from. */
     var _ov = LOCALHOST ? (qs.get('sear') || '').replace(/\/+$/, '') : '';
@@ -97,6 +98,7 @@
         return utc(a, { zone: false }) + '–' + (sameDay ? utc(b, { date: false }) : utc(b));
     }
     function kindShort(f) {
+        if (f.kshort) return f.kshort;                     // v4: the feed, named by the builder
         if (f.interp) return 'HRD 1-min, filled to 10-s';
         if (/^hdob/.test(f.src)) return 'HDOB 30-s';
         if (/-1s$/.test(f.tail)) return 'HRD 1-s';
@@ -118,6 +120,20 @@
             : 'Maximum flight-level wind within 250 km of the center, aircraft below 5 km') + '"';
     }
     function isFix(p) { return String(p.src || '').indexOf('fix') === 0; }
+    /* v4: what a value rests on, and the calibrated ones' marks */
+    var FEED_TXT = { '1-s': '1-s data', 'HDOB': 'HDOB 30-s', '10-s->HDOB': 'Air Force 10-s file as HDOB',
+        '1-s->HDOB': 'Air Force 1-s file as HDOB', '1-min': '1-minute data*', '1-min (filled)': '1-minute data filled in*',
+        '1-min HDOB': 'Air Force 1-minute HDOB*', 'VDM': 'vortex message', 'F-deck fix': 'F-deck fix' };
+    function feedTxt(f) { return FEED_TXT[f] || f || ''; }
+    function star(x) { return x && x.cal === '1-min' ? '*' : ''; }
+    function rangeTxt(r) { return r && r.length === 2 && r[0] != null && r[1] != null ? r0(r[0]) + '–' + r0(r[1]) + ' kt' : ''; }
+    function restsOn(x) {
+        var b = [];
+        if (x.feed || x.max_feed) b.push(feedTxt(x.feed || x.max_feed));
+        if (x.center || x.max_center) b.push('centre ' + (x.center || x.max_center));
+        if (x.env || x.max_env) b.push('environment ' + (x.env || x.max_env));
+        return b.join(' · ');
+    }
     function passV(p) { return p.y_corr_kt != null ? p.y_corr_kt : p.y_kt; }
 
     // ── data ─────────────────────────────────────────────────────
@@ -219,6 +235,7 @@
                 var s = j.storms[a];
                 var r = { atcf: a, name: s.name, year: s.year, sid: s.sid, basin: s.basin, era: s.era,
                     max_kt: s.max_kt, max_src: s.max_src, at: s.max_at || null, fl_max_kt: s.fl_max_kt, fl_src: s.fl_max_src || null,
+                    cal: s.max_cal || null, range: s.max_range || null,
                     n_flights: s.n_flights || 0, n_passes: s.n_passes || 0 };
                 r.label = stormLabel(r);
                 r.hay = (r.label + ' ' + a + ' ' + (s.name || '')).toLowerCase();
@@ -248,27 +265,34 @@
         var built = index && index.generated ? index.generated.slice(0, 10) : '?';
         /* sear-hist/v3 (index.chain.hdob): the HDOB flights carry the real-time chain, the rest the earlier one;
            a v2 index (index.chain.stage1) is the earlier chain throughout */
-        var ch = (index && index.chain) || {}, v3 = !!ch.hdob;
-        NEWC = v3 ? ch.hdob.stage1 + '/' + ch.hdob.stage2 : null;
+        var ch = (index && index.chain) || {}, v4 = !!ch.all, v3 = !!ch.hdob;
+        NEWC = v4 ? ch.all.stage1 + '/' + ch.all.stage2 : (v3 ? ch.hdob.stage1 + '/' + ch.hdob.stage2 : null);
         var cs = function (c, d1, d2) { return 'Stage 1 ' + ((c && c.stage1) || d1) + ' / Stage 2 ' + ((c && c.stage2) || d2); };
         var csH = function (c, d1, d2) {
             return 'Stage&nbsp;1&nbsp;' + esc((c && c.stage1) || d1) + ' / Stage&nbsp;2&nbsp;' + esc((c && c.stage2) || d2);
         };
-        el.title = (v3
+        el.title = (v4
+            ? 'SEAR historical record v4: every flight (1976–2025) and every vortex message (1989–2025) scored with the ' +
+              'real-time chain (' + cs(ch.all, 'v6.1', 'v11') + ') and the training’s ERA5 environment. Each pass names its feed, ' +
+              'centre and environment; values from 1-minute data are calibrated (*), and vortex-message values carry their range.' +
+              '\nBuilt ' + built + ' from MLBT record files: Atlantic ' + d('al') + ', Pacific ' + d('ep') + '.'
+            : v3
             ? 'SEAR historical record. HDOB flights (2007–2025) are scored with the real-time chain (' + cs(ch.hdob, 'v6.1', 'v11') +
               '); the HRD flight-level files (1998–2007), the era before 1997 and the vortex-message passes keep the earlier chain (' +
               cs(ch.hrd, 'v4', 'v8') + ').'
             : 'SEAR historical record, scored with the record’s model chain (Stage 1 v4 / Stage 2 v8). ' +
               'The real-time SEAR product has run a newer chain (Stage 1 v6.1 / Stage 2 v11) since 29 Sep 2026, so ' +
               'its values for the same flight can differ.') +
-            '\nBuilt ' + built + ' from MLBT record files: Atlantic HDOB ' +
+            (v4 ? '' : '\nBuilt ' + built + ' from MLBT record files: Atlantic HDOB ' +
             d('hdob_al') + ', Pacific HDOB ' + d('hdob_ep') + ', HRD 1998–2007 ' + d('hrd') + ', HRD before 1997 ' +
-            d('hrd_pre') + ', VDM-fix passes ' + d('fix') + '.';
+            d('hrd_pre') + ', VDM-fix passes ' + d('fix') + '.');
         el.setAttribute('aria-label', el.title);
         var m = $('gsr-about-model');
         if (m && !m.dataset.v) {
             m.dataset.v = '1';
-            m.insertAdjacentHTML('beforeend', v3
+            m.insertAdjacentHTML('beforeend', v4
+                ? ' <span class="gra-about-note">(Every era: ' + csH(ch.all, 'v6.1', 'v11') + ', as in real time.)</span>'
+                : v3
                 ? ' <span class="gra-about-note">(HDOB flights: ' + csH(ch.hdob, 'v6.1', 'v11') + ', as in real time. ' +
                   'HRD files, before 1997 and vortex-message passes: ' + csH(ch.hrd, 'v4', 'v8') + '.)</span>'
                 : ' <span class="gra-about-note">(Record: Stage&nbsp;1&nbsp;v4 / ' +
@@ -478,7 +502,10 @@
                 (r.n_flights ? '>' + r.n_flights + ' flight' + (r.n_flights === 1 ? '' : 's')
                     : ' title="No flight-level file in the record: its passes come from vortex data messages">VDM fixes only') +
                 ' · ' + r.n_passes + ' passes</span></div></div>' +
-                '<div class="gra-it-vals"><div class="gra-num gsr-num"><b>' + r0(r.max_kt) + '</b> kt</div>' +
+                '<div class="gra-it-vals"><div class="gra-num gsr-num"' +
+                (r.cal === '1-min' ? ' title="Calibrated from 1-minute data (uncorrected they read a few percent low)"'
+                    : r.cal === 'message' ? ' title="From a vortex message: one calibrated point, range ' + esc(rangeTxt(r.range)) + '"' : '') +
+                '><b>' + r0(r.max_kt) + '</b>' + star(r) + ' kt</div>' +
                 '<div class="gra-num"' + flTitle(r.fl_src) + '>FL ' + r0(r.fl_max_kt) + (r.fl_src === 'vdm' ? ' <span class="gsr-vdm">VDM</span>' : '') +
                 '</div></div></div>');
         });
@@ -615,8 +642,9 @@
         sub.push(j.flights.length ? j.flights.length + ' flight' + (j.flights.length === 1 ? '' : 's') : 'vortex messages only');
         $('gsr-st-sub').textContent = sub.join(' · ');
         var maxWhere = j.max_src === 'obs' ? 'on a flight' : (/^fix/.test(j.max_src) ? 'VDM pass' : 'eyewall pass');
+        if (j.max_range) maxWhere += ' · range ' + rangeTxt(j.max_range);
         var tiles = [
-            ['Max SEAR 10-m', '<b class="gsr-pk">' + r0(j.max_kt) + '</b> kt', maxWhere],
+            ['Max SEAR 10-m', '<b class="gsr-pk">' + r0(j.max_kt) + '</b>' + (j.max_cal === '1-min' ? '*' : '') + ' kt', maxWhere],
             ['Max flight level', '<b>' + r0(j.fl_max_kt) + '</b> kt',
                 j.fl_max_src === 'vdm' ? 'from a vortex message' : 'within 250 km, below 5 km'],
             ['Best-track peak', '<b>' + r0(bt) + '</b> kt', 'comparison only']
@@ -624,7 +652,11 @@
         $('gsr-tiles').innerHTML = tiles.map(function (t) {
             return '<div class="gsr-tile"><span class="gsr-tl">' + t[0] + '</span><span class="gsr-tv">' + t[1] +
                 '</span><span class="gsr-tsub">' + t[2] + '</span></div>';
-        }).join('') + (j.era === 'extrapolated'
+        }).join('') + (j.max_feed
+            ? '<div class="gsr-era">Maximum rests on: ' + esc(restsOn(j)) + '.' +
+              (j.max_cal === '1-min' ? ' * Calibrated from 1-minute data, which read a few percent low uncorrected.' : '') +
+              (j.max_cal === 'message' ? ' One calibrated point from the vortex message’s maximum flight-level wind.' : '') + '</div>' : '') +
+            (j.era === 'extrapolated'
             ? '<div class="gsr-era">Before 1997: outside SEAR’s training era (older aircraft navigation), so these are extrapolations.</div>' : '');
         $('gsr-fl-n').textContent = j.flights.length ? '(' + j.flights.length + ')' : '';
         renderFlights();
@@ -724,8 +756,13 @@
         fIdx = k;
         var f = storm.flights[k], ck = storm.atcf + '/' + f.key, req = ++flightReq;
         var fn = $('gsr-fnote');
-        fn.hidden = !f.interp;
-        fn.innerHTML = f.interp ? '<b>About 1-minute data.</b> This flight-level file holds roughly 1-minute values ' +
+        fn.hidden = !(f.interp || f.cal);
+        fn.innerHTML = f.cal === '1-min' ? '<b>* Calibrated from 1-minute data.</b> ' +
+            (f.feed === '1-min HDOB' ? 'These are the Air Force’s 1-minute HDOB messages' : 'This flight-level file holds about 1-minute values' +
+                (f.feed === '1-min (filled)' ? ' filled in to 1 s' : '')) +
+            ', which flatten the peaks. Its SEAR values are divided by the ratio measured on full-rate flights (uncorrected ' +
+            'they read a few percent low), and each pass shows its range.'
+            : f.interp ? '<b>About 1-minute data.</b> This flight-level file holds roughly 1-minute values ' +
             'filled in to 10 s, so its peaks read low and so do the SEAR estimates from them. Vortex-message peaks, ' +
             'where shown, are likely closer.' : '';
         flight = null;
@@ -883,12 +920,16 @@
         var rm = p.rmw_km != null ? ' · RMW ' + Math.round(p.rmw_km) + ' km' : '';
         var out = isFix(p) ? ['Vortex message, center fix ' + utc(p.t, { date: false }),
             'From its max flight-level wind ' + r0(p.fl_peak_kt) + ' kt' + rm,
-            'When and where that wind was measured is not in the message'] : null;
+            p.cal === 'message' ? 'One eyewall-peak point, calibrated against full passes; range ' + rangeTxt(p.y_range)
+                : 'When and where that wind was measured is not in the message'] : null;
         if (!out) {
             var at = p.fl_at_kt != null && Math.round(p.fl_at_kt) !== Math.round(p.fl_peak_kt)
                 ? ', ' + r0(p.fl_at_kt) + ' kt where SEAR peaks' : '';
             out = ['Flight level: peak ' + r0(p.fl_peak_kt) + ' kt' + at + rm];
+            if (p.cal === '1-min') out.push('* Calibrated from 1-minute data: ' + r0(p.y_raw_kt) + ' kt uncorrected, range ' + rangeTxt(p.y_range));
         }
+        if (p.feed || p.center || p.env) out.push('Rests on: ' + restsOn(p));
+        if (p.nc && p.nc_why) out.push('Not counted in the maximum: ' + p.nc_why);
         /* sear-hist/v3: the real-time job's pass gate (a 10-m value above the crossing's own flight-level maximum),
            and the earlier chain where the storm's HDOB flights carry the real-time one: drawn, never counted */
         if (p.gate) out.push('Above this crossing’s flight-level maximum: not counted in any maximum');
@@ -903,7 +944,7 @@
     function passTip(p) {
         if (!p) return '';
         var v = passV(p);
-        return '<b>' + (isFix(p) ? 'Vortex-message pass ' : 'Pass maximum ') + r0(v) + ' kt</b> <span class="gsr-tip-sub">' +
+        return '<b>' + (isFix(p) ? 'Vortex-message pass ' : 'Pass maximum ') + r0(v) + star(p) + ' kt</b> <span class="gsr-tip-sub">' +
             esc(utc(p.t)) + '</span><br>' + passLines(p).map(esc).join('<br>') +
             (p.tail ? '<br>' + esc(tailName(p.tail)) + (p.mission ? ' · mission ' + esc(p.mission) : '') : '');
     }

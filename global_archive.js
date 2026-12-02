@@ -13596,16 +13596,17 @@ var _gaFLTSOpen = false;
 
 
 // ── SEAR 10-m estimates (experimental) from MLBT's historical record ─────────
-// bin/build_sear_hist.py --record v3 publishes one file per storm at
-// cdn.tcatlas.org/sear-hist/v3/detail/<ATCF>.json: per-ob arrays t (epoch s), lat,
-// lon, y (10-m kt, 10-s-peak scale, RMW-corrected), r, az. v3 (2026-12-01) = the
-// SEAR tab's record: HDOB flights on the real-time chain (Stage 1 v6.1 / Stage 2
-// v11), HRD files and vortex-message passes on Stage 1 v4 / Stage 2 v8
-// (sear-hist/v1/ keeps the all-v4/v8 record). Obs are joined by time (+-20 s)
+// bin/build_sear_hist_v4.py publishes one file per storm at
+// cdn.tcatlas.org/sear-hist/v4/detail/<ATCF>.json: per-ob arrays t (epoch s), lat,
+// lon, y (10-m kt, 10-s-peak scale, RMW-corrected), r, az. v4 (2026-12-02) = the
+// SEAR tab's record: every flight and vortex message on the real-time chain (Stage 1
+// v6.1 / Stage 2 v11) with the ERA5 environment; values from 1-minute data are
+// calibrated (cal "1-min", an asterisk), and a vortex-message pass that does not
+// count carries nc (sear-hist/v1/ keeps the all-v4/v8 record). Obs are joined by time (+-20 s)
 // and aircraft position (<= 8 km), so the same code serves 30-s HDOB missions
 // and NOAA's 1-s/10-s HRD files (no tail there).
 var _gaSear = null, _gaSearAtcf = null, _gaSearIndex = null, _gaSearIndexReq = null;
-var _GA_SEAR_CDN = 'https://cdn.tcatlas.org/sear-hist/v3/detail/';
+var _GA_SEAR_CDN = 'https://cdn.tcatlas.org/sear-hist/v4/detail/';
 function _gaSearFetch() {
     var atcf = selectedStorm && selectedStorm.atcf_id ? String(selectedStorm.atcf_id).toUpperCase() : null;
     _gaSear = null; _gaSearAtcf = atcf;
@@ -13661,8 +13662,9 @@ function _gaFLUpdateStatus() {
             var w0 = base + (ds0[0].time_sec - 900) * 1000, w1 = base + (ds0[ds0.length - 1].time_sec + 900) * 1000;   // the file's own span +-15 min
             _gaSear.passes.forEach(function (p) {
                 var tp = Date.parse(p.t), v = p.y_corr_kt != null ? p.y_corr_kt : p.y_kt;
-                // sear-hist/v3: a pass above its crossing's flight-level maximum (the real-time gate) never counts
-                if (v != null && !p.gate && tp >= w0 && tp <= w1 && (!bestPass || v > bestPass.v)) bestPass = { v: v, p: p };
+                // a pass above its crossing's flight-level maximum (the real-time gate), or a vortex-message pass that
+                // does not count (v4 nc), never sets the maximum
+                if (v != null && !p.gate && !p.nc && tp >= w0 && tp <= w1 && (!bestPass || v > bestPass.v)) bestPass = { v: v, p: p };
             });
         }
         var useObs = best && (!bestPass || best.sear_kt >= Math.round(bestPass.v));
@@ -13678,7 +13680,9 @@ function _gaFLUpdateStatus() {
                 sp.title = 'Experimental SEAR 10-m wind estimate (MLBT record) for the strongest ' +
                     (fix ? 'center-fix pass (from the VDM\u2019s max 10-s flight-level wind, ' + (bestPass.p.fl_peak_kt || '?') + ' kt)' : 'eyewall pass') +
                     ' at ' + _gaTime(bestPass.p.t) + (fix ? ' \u2014 a pass these flight-level files do not sample' : '');
-                sp.textContent = ' \u00b7 SEAR max: ' + Math.round(bestPass.v) + ' kt' + (fix ? ' (VDM fix)' : '');
+                var cal1 = bestPass.p.cal === '1-min';
+                if (cal1) sp.title += ' \u2014 * calibrated from 1-minute data, which read a few percent low uncorrected';
+                sp.textContent = ' \u00b7 SEAR max: ' + Math.round(bestPass.v) + (cal1 ? '*' : '') + ' kt' + (fix ? ' (VDM fix)' : '');
             }
             if (_gaSear.era === 'extrapolated') {   // SEAR is trained on 1997+ data (MLBT ruling 54)
                 sp.textContent += ' (pre-1997, extrapolated)';

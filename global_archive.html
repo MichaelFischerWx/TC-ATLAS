@@ -89,7 +89,7 @@
     <link rel="dns-prefetch" href="https://d.basemaps.cartocdn.com">
     <!-- Bottom-of-body bundles, discoverable from byte 0. Tokens MUST match
          the script tags below. -->
-    <link rel="preload" as="script" href="global_archive.js?v=20261201sear3">
+    <link rel="preload" as="script" href="global_archive.js?v=20261202sear4">
     <link rel="preload" as="script" href="assets/vendor/maplibre5/maplibre-gl.js?v=5.24.0">
 
     <link rel="stylesheet" href="tc_radar_styles.css?v=20261119dl1">
@@ -1593,7 +1593,7 @@
         </section>
 
         <!-- TAB 5: SEAR (experimental 10-m wind from reconnaissance flight-level wind).
-             global_archive_sear.js; data = cdn.tcatlas.org/sear-hist/v3/ (bin/build_sear_hist_v2.py --record v3). -->
+             global_archive_sear.js; data = cdn.tcatlas.org/sear-hist/v4/ (bin/build_sear_hist_v4.py). -->
         <section id="tab-sear" class="ga-tab-content" role="tabpanel">
             <div class="gra-toolbar gsr-toolbar">
                 <div class="gra-tgroup gsr-tg-flight">
@@ -1693,14 +1693,14 @@
                             maximum wind), stretches away from an eyewall crossing, more than 250&nbsp;km from the
                             center, an aircraft outside the heights it was trained at, or a very light wind.</p>
                         <h4>Which model this is</h4>
-                        <p id="gsr-about-model">Flights with HDOB reports (2007&ndash;2025) are scored with the same
-                            model chain as the real-time SEAR product, whose first step learns from the aircraft&rsquo;s
-                            own wind; it went live on 29&nbsp;Sep&nbsp;2026 and the record was re-scored with it on
-                            1&nbsp;Dec&nbsp;2026. The HRD flight-level files (1998&ndash;2007), the era before 1997 and the
-                            vortex-message passes have no counterpart in the real-time feeds and keep the earlier chain,
-                            whose first step learned from radar winds alone. In a storm with HDOB flights the maximum
-                            comes from them, and from an earlier-chain vortex-message pass only where no HDOB pass lies
-                            within 6&nbsp;hours.</p>
+                        <p id="gsr-about-model">Every flight in the record (1976&ndash;2025) and every vortex message
+                            (1989&ndash;2025) is scored with the same model chain as the real-time SEAR product, whose first
+                            step learns from the aircraft&rsquo;s own wind, and with the environment it was trained on:
+                            ERA5 wind shear and humidity within 500&nbsp;km of the center (TC-PRIMED&rsquo;s diagnostics from
+                            1998, computed the same way from ERA5 before). Each value says what it rests on: the aircraft
+                            data (1-second data, the Air Force&rsquo;s 30-second HDOB messages, or older 10-second and
+                            1-minute files rebuilt the same way), the center fix (vortex data message, F-deck fix, or
+                            the aircraft&rsquo;s own data), and the environment.</p>
                         <h4>Reading it</h4>
                         <ul>
                             <li><b>Pass maxima</b> are the strongest estimate on each eyewall pass. SEAR often peaks a
@@ -1708,18 +1708,20 @@
                                 strongest, so a pass can sit at a time when the flight-level wind is below its peak; the
                                 hover gives both.</li>
                             <li><b>Vortex-message passes</b> (open diamonds) come from a vortex data message&rsquo;s
-                                maximum flight-level wind, where no flight-level file samples it well. They are drawn at
-                                the message&rsquo;s center-fix time; the message does not say when or where on the leg the
-                                wind was measured. A value repeated in a mission&rsquo;s later messages counts once. With
-                                only that one number to go on, these passes run a few knots above flight-file passes from
-                                the same hour. They use the earlier model chain; in a storm with HDOB flights one counts
-                                toward the maximum only where no HDOB pass lies within 6&nbsp;hours.</li>
+                                maximum flight-level wind, scored as one point at the eyewall peak. They are drawn at the
+                                message&rsquo;s center-fix time; the message does not say when or where on the leg the wind
+                                was measured, and before 2018 it reports the inbound leg only. One point reads a few
+                                percent below a full pass, so each value is calibrated against the 2007&ndash;2025 passes
+                                that have both, and carries the range of that comparison. A message counts toward the
+                                maximum unless its own aircraft&rsquo;s pass is in the record, or a flight within
+                                3&nbsp;hours measured at least its maximum flight-level wind.</li>
                             <li><b>Flagged passes.</b> A pass whose 10-m value comes out above the same crossing&rsquo;s
                                 flight-level maximum is drawn but never counts toward a maximum; the real-time product
                                 flags the same passes. Most sit at the edge of the eye.</li>
-                            <li><b>Andrew 1992&rsquo;s Air Force files</b> hold about 1-minute values filled in to 10&nbsp;s,
-                                which flattens the peaks; there the vortex messages&rsquo; peak winds are likely closer.
-                                Such flights are labelled in the list.</li>
+                            <li><b>* 1-minute data.</b> Some older flights exist only as 1-minute values (or, for
+                                Andrew 1992&rsquo;s Air Force flights, 1-minute values filled in to finer steps), which
+                                flatten the peaks: uncorrected they read a few percent low. Their values are divided by the ratio
+                                measured on full-rate flights and marked with an asterisk; each pass shows its range.</li>
                             <li><b>Flight-level maxima</b> in the list and tiles count only the storm&rsquo;s core:
                                 within 250&nbsp;km of the center, with the aircraft below 5&nbsp;km. The time series
                                 still draws every observation, including jet-stream winds far from the storm and the
@@ -1839,7 +1841,7 @@
     <script defer src="pardig_total.js?v=20261116rr1"></script>
     <!-- Best-track loader: reads the packed IBTrACS chunks (a quarter of the bytes). -->
     <script defer src="tc_tracks.js?v=20261117tk1"></script>
-    <script defer src="global_archive.js?v=20261201sear3"></script>
+    <script defer src="global_archive.js?v=20261202sear4"></script>
     <!-- GHOST Reanalysis tab. Deferred like the rest so execution order holds
          (it reads allTracks/allStorms off global_archive.js), but it does no
          work until switchTab('reanalysis') calls activateGhostRAView(). -->
@@ -1847,6 +1849,6 @@
     <script defer src="coast_tiles.js?v=20261111c1"></script>
     <script defer src="global_archive_ghostra.js?v=20261111c1"></script>
     <!-- SEAR tab: boots on switchTab('sear'), like the GHOST tab. -->
-    <script defer src="global_archive_sear.js?v=20261201sear3"></script>
+    <script defer src="global_archive_sear.js?v=20261202sear4"></script>
 </body>
 </html>
