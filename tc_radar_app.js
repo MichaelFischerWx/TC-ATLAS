@@ -5089,7 +5089,7 @@ function _toggleDualPane() {
 // ── SEAR 10-m wind (experimental), precomputed per case ─────────────────────
 // bin/build_tcradar_sear.py runs the live Recon-tab TDR swath recipe (MLBT
 // sear_swath.compute_field: TDR-path Stage 2 V2c, eye mask inside 0.5 local RMW,
-// 80% band, ruling-56 peak term for strong small-eye fields) on every case's own
+// ruling-56 peak term for strong small-eye fields; the title's 80% range is +-9%, see _searRender) on every case's own
 // recentered 500-m + 2-km winds (ERA5 shear from the matching TC-RADAR v4.0 case) and
 // uploads one gzip JSON per case to cdn.tcatlas.org/tcradar4-sear/v3/{swath|merge}/{case}.json
 // (v2 = without the peak term, v1 = old Stage 2 v8), in
@@ -5175,7 +5175,9 @@ function _searRender(callback) {
         if (ci !== currentCaseIndex || dt !== _activeDataType || !_searMode) return;
         var json = { data: j.data, x: j.x, y: j.y, actual_level_km: 0.01,
             variable: { key: 'sear_10m', display_name: 'SEAR 10-m wind (exp, in-sample) \u00b7 max ' + j.max_kt + ' kt' +
-                            (j.max_band_kt ? ' (80%: ' + j.max_band_kt[0] + '\u2013' + j.max_band_kt[1] + ')' : ''), units: 'kt',
+                            // +-9% = 80% range of TDR-SEAR's own error (2026-12-02; the per-case JSON still carries the wider
+                            // single-dropsonde band in max_band_kt). Same numbers as MLBT sear_swath.OWN_ERR.
+                            (j.max_kt != null ? ' (80%: ' + Math.round(j.max_kt * Math.exp(-0.09)) + '\u2013' + Math.round(j.max_kt * Math.exp(0.09)) + ')' : ''), units: 'kt',
                         vmin: _SEAR_VMIN, vmax: _SEAR_VMAX, colorscale: _searColorscale() },
             case_meta: { rmw_km: j.rmw_km } };
         renderPlotFromJSON(json, resultDiv);
