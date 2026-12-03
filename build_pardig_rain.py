@@ -20,7 +20,10 @@ Each run:
      underneath instead of the live IR hours later;
   4. rewrites <prefix>/rain/frames.json when anything changed and prunes frames
      older than ARCHIVE_HOURS;
-  5. updates the per-storm rain totals the storm cards draw
+  5. sums the newest 12 h and 24 h into rolling rain totals
+     (<prefix>/rain12/<end ts>/, rain24/<end ts>/; frames.json "totals"), same
+     tile pyramid and pack format as a rate frame;
+  6. updates the per-storm rain totals the storm cards draw
      (pardig_storm_totals.py -> <prefix>/storms/<ATCF_ID>/) when frames landed,
      and hourly for new track fixes.
 
@@ -28,6 +31,8 @@ Index encoding (frames.json "encoding"):
   0 = no data, 1 = dry (< DRY mm/h), 255 = at the model's 75 mm/h cap,
   2..254 = log-spaced bins over [DRY, CAP): bin k spans
            DRY * (CAP/DRY)**(k/NBINS) .. DRY * (CAP/DRY)**((k+1)/NBINS).
+  Totals use the same layout in mm over [TOT_MIN, TOT_MAX): 1 = < TOT_MIN,
+  255 = >= TOT_MAX (frames.json "totals"."encoding").
   z3-z4 sample the 0.1 deg grid nearest-neighbor (z3 ~= native resolution);
   z0-z2 are area means of the z3 rate field (mm/h), then re-encoded.
 
@@ -72,6 +77,14 @@ DRY = 0.1                              # mm/h
 CAP = 75.0                             # PARDIG's own ceiling
 CAP_AT = 74.995
 NBINS = 253                            # idx 2..254
+
+# Rolling totals: the sum of rate x 0.25 h over the newest N hours of frames.
+TOTAL_HOURS = (12, 24)
+FRAME_HOURS = 0.25
+TOT_MIN, TOT_MAX = 1.0, 1000.0         # mm
+TOT_MIN_FRAC = 0.75                    # fewer frames than this -> no total published
+TOT_KEEP = 3                           # windows kept on R2 (open pages may still read the last one)
+
 TILE_CACHE = "public, max-age=604800, immutable"
 MANIFEST_CACHE = "public, max-age=60"
 UA = "tc-atlas-pardig/1.0"
@@ -89,7 +102,8 @@ ATTRIBUTION = {
                  "estimates learned from sparse satellite observations. arXiv:2611.13941."),
     "third_party_attributions": "https://storage.googleapis.com/weathernext-public/pardig-attributions-acknowledgements.pdf",
     "modifications": ("Resampled by TC-ATLAS from the 0.1 deg grid to Web-Mercator 512-px tiles (nearest "
-                      "neighbor at z3-z4, area means at z0-z2) and binned into 253 log-spaced levels."),
+                      "neighbor at z3-z4, area means at z0-z2) and binned into 253 log-spaced levels. "
+                      "The 12 h and 24 h totals are TC-ATLAS sums of the 15-min rates."),
     "disclaimer": "Experimental; not an official forecast or observation.",
 }
 
@@ -214,9 +228,21 @@ def _png(tile):
     return b.getvalue()
 
 
-def frame_tiles(rate):
-    """rate (S->N grid, mm/h) -> [(z, x, y, png_bytes)], skipping all-dry tiles
-    (a tile absent from the pack index renders as no rain)."""
+def encode_total(mm):
+    """mm -> uint8 index (see module docstring); < 0 = no data."""
+    v = np.asarray(mm, dtype=np.float32)
+    k = np.floor(NBINS * np.log(np.maximum(v, TOT_MIN) / TOT_MIN) / np.log(TOT_MAX / TOT_MIN))
+    idx = (2 + np.clip(k, 0, NBINS - 1)).astype(np.uint8)
+    idx[v < TOT_MIN] = 1
+    idx[v >= TOT_MAX] = 255
+    idx[v < 0] = 0
+    return idx
+
+
+def frame_tiles(rate, encode=encode):
+    """rate (S->N grid, mm/h; or mm with encode=encode_total) ->
+    [(z, x, y, png_bytes)], skipping all-dry tiles (a tile absent from the
+    pack index renders as no rain)."""
     entries = []
     r3, c3 = mercator_maps(3)
     z3 = rate[r3][:, c3]                                   # 4096^2 float32, N->S
@@ -341,6 +367,100 @@ def pair_ir(rain_ts, ir_ts):
     return best
 
 
+# ── Rolling totals ────────────────────────────────────────────────────────
+def window_frames(src_names, end_ts, hours):
+    """Source frames in the `hours` ending at end_ts (that frame included, the
+    one exactly `hours` earlier not): hours / FRAME_HOURS of them when complete."""
+    t1 = ts_to_dt(end_ts)
+    t0 = t1 - timedelta(hours=hours)
+    return [s for s in sorted(src_names) if t0 < ts_to_dt(src_to_ts(s)) <= t1]
+
+
+def sum_windows(src_names, end_ts, hours_list, workers=4, read=None):
+    """{hours: (mm grid (-1 = no data), frames summed)}. One newest-to-oldest
+    pass, so the 12 h sum is a snapshot on the way to the 24 h one. A frame
+    that cannot be read is left out and shows up as a lower frame count."""
+    read = read or read_frame
+    names = window_frames(src_names, end_ts, max(hours_list))[::-1]
+    need = {h: len(window_frames(src_names, end_ts, h)) for h in hours_list}
+    total = np.zeros((NY, NX), np.float32)
+    nvalid = np.zeros((NY, NX), np.uint16)
+    n, out = 0, {}
+
+    def safe(s):
+        try:
+            return read(s)
+        except Exception as e:
+            log(f"  total: skipped {s}: {e!r}")
+            return None
+
+    def snap(h):
+        g = total.copy()
+        g[nvalid < TOT_MIN_FRAC * n] = -1.0        # cells missing in much of the window
+        out[h] = (g, n)
+
+    with _cf.ThreadPoolExecutor(max_workers=workers) as ex:
+        for i in range(0, len(names), workers):    # batches: bounds memory at 2 GiB
+            for j, r in enumerate(ex.map(safe, names[i:i + workers])):
+                if r is not None:
+                    ok = r >= 0
+                    np.add(total, r * np.float32(FRAME_HOURS), out=total, where=ok)
+                    nvalid += ok
+                    n += 1
+                for h in hours_list:
+                    if i + j + 1 == need[h]:
+                        snap(h)
+    return out
+
+
+def build_totals(src, end_ts, cur, out_dir=None):
+    """The frames.json "totals" block for windows ending at end_ts, building
+    only windows R2 lacks or that gained frames. `cur` = the published block."""
+    cur = cur or {}
+    block = {"encoding": {"kind": "log", "min_mm": TOT_MIN, "max_mm": TOT_MAX, "bins": NBINS,
+                          "idx_nodata": 0, "idx_below": 1, "idx_first": 2, "idx_top": 255},
+             "windows": {}}
+    old = cur.get("windows", {}) if cur.get("encoding") == block["encoding"] else {}
+    todo = []
+    for h in TOTAL_HOURS:
+        avail, full = len(window_frames(src, end_ts, h)), int(round(h / FRAME_HOURS))
+        o = old.get(str(h))
+        if o and o.get("ts") == end_ts and o.get("frames", 0) >= avail:
+            block["windows"][str(h)] = o
+        elif avail >= TOT_MIN_FRAC * full:
+            todo.append(h)
+        else:
+            log(f"total {h} h: only {avail}/{full} frames to {end_ts} - not published")
+    if not todo:
+        return block
+    t0 = time.time()
+    sums = sum_windows(src, end_ts, todo)
+    for h in todo:
+        full = int(round(h / FRAME_HOURS))
+        grid, n = sums.get(h, (None, 0))
+        if n < TOT_MIN_FRAC * full:
+            log(f"total {h} h: only {n}/{full} frames read - not published")
+            continue
+        pk, ix, name = build_pack(frame_tiles(grid, encode_total))
+        # The index sits in a folder named by the pack's hash: a window rebuilt
+        # with more frames must not meet the earlier build's edge-cached index.
+        # (Still named index.json - the cdn rule only caches that name.)
+        rel = name[len("pack-"):-len(".bin")] + "/index.json"
+        d = f"{PRODUCT}{h}/{end_ts}"
+        if out_dir:
+            for fn, body in ((name, pk), (rel, ix)):
+                os.makedirs(os.path.dirname(os.path.join(out_dir, d, fn)), exist_ok=True)
+                with open(os.path.join(out_dir, d, fn), "wb") as f:
+                    f.write(body)
+        else:
+            r2_put(f"{R2_PREFIX}/{d}/{name}", pk, "application/octet-stream", TILE_CACHE)
+            r2_put(f"{R2_PREFIX}/{d}/{rel}", ix, "application/json", TILE_CACHE)
+        block["windows"][str(h)] = {"ts": end_ts, "hours": h, "frames": n, "expected": full, "index": rel}
+        log(f"total {h} h to {end_ts}: {n}/{full} frames, {len(pk) / 1e3:.0f} kB")
+    log(f"totals done in {time.time() - t0:.1f}s")
+    return block
+
+
 # ── Main ──────────────────────────────────────────────────────────────────
 def build_one(src_ts, out_dir=None):
     t0 = time.time()
@@ -377,7 +497,11 @@ def main():
     args = ap.parse_args()
     t_start = time.time()
 
-    src = list_source_frames()
+    # 80 h: a 24 h total still fits when the newest frame is 2 days old. The
+    # rate frames keep their 48 h limit.
+    src_all = list_source_frames(hours=80)
+    cut48 = (datetime.now(timezone.utc) - timedelta(hours=48)).strftime("%Y%m%dT%H%M%S")
+    src = {k: v for k, v in src_all.items() if k >= cut48}
     if not src:
         log("no PARDIG frames with a success marker in the last 48 h — nothing to do")
         return 0
@@ -418,6 +542,17 @@ def main():
     cur = (json.load(open(os.path.join(args.out, PRODUCT, "frames.json")))
            if args.out and os.path.exists(os.path.join(args.out, PRODUCT, "frames.json"))
            else (None if args.out else r2_get_json(key)))
+    # Rolling 12 h / 24 h totals. Never block the rate frames on a failure:
+    # keep the totals already published (each carries its own end time).
+    totals_failed = False
+    try:
+        if frames:
+            manifest["totals"] = build_totals(src_all, frames[-1], (cur or {}).get("totals"), args.out)
+    except Exception as e:
+        totals_failed = True
+        log(f"rolling totals FAILED: {e!r}")
+        if (cur or {}).get("totals"):
+            manifest["totals"] = cur["totals"]
     if cur:
         cur = {k: v for k, v in cur.items() if k != "updated"}
     if cur != manifest and frames:
@@ -438,7 +573,6 @@ def main():
     # change only when frames land or a new track fix extends a storm, so run
     # on a build, and hourly to pick up fixes (the storm list comes from the
     # API, uncached). A failure here never blocks the map frames above.
-    totals_failed = False
     if (todo or datetime.now(timezone.utc).minute < 10 or args.storms or args.storm) and not args.no_storms:
         try:
             import pardig_storm_totals
@@ -454,6 +588,13 @@ def main():
             if t < cutoff and t not in keep:
                 n = r2_delete_prefix(f"{R2_PREFIX}/{PRODUCT}/{t}/")
                 log(f"  pruned {t} ({n} objects)")
+        if todo:
+            for h in TOTAL_HOURS:
+                base = f"{R2_PREFIX}/{PRODUCT}{h}"
+                live = manifest.get("totals", {}).get("windows", {}).get(str(h), {}).get("ts")
+                for t in sorted(r2_ts_prefixes(base))[:-TOT_KEEP]:
+                    if t != live:
+                        r2_delete_prefix(f"{base}/{t}/")
     log(f"done in {time.time() - t_start:.1f}s")
     return 1 if (failed or totals_failed) else 0
 

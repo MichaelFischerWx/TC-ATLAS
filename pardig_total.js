@@ -32,12 +32,17 @@
     // Rain RATE (mm/h): the RT monitor's Rain-mode bins; white = the 75 mm/h cap.
     var RATE_EDGES = [0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 74.9];
     var RATE_TICKS = [['0.2', 0], ['1', 4], ['5', 9], ['20', 14], ['50', 19], ['75', 21]];
+    // Rolling 12 h / 24 h totals (mm) on the RT global map: one scale for both so they compare directly; a day's
+    // rain is far below a storm's, so it gets its own bins. White = 600 mm or more.
+    var DAY_EDGES = [2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600];
+    var DAY_TICKS = [['2', 0], ['10', 2], ['25', 5], ['50', 8], ['100', 11], ['200', 15], ['400', 19]];
     // Inches under the same bar (2026-11-16): one bar, two scales -- mm above, inches below -- rather than a unit
     // toggle, so every reader (and every saved figure) gets both without a setting to carry around. Round inch
     // values placed where they fall inside the bins (barPos), not mm ticks relabeled.
     var MM_PER_IN = 25.4;
     var IN_TICKS = [1, 2, 5, 10, 20, 40];              // storm total, in
     var RATE_IN_TICKS = [0.01, 0.1, 0.5, 1, 2];        // rain rate, in/h
+    var DAY_IN_TICKS = [0.5, 1, 2, 4, 8, 16];          // 12/24 h total, in
 
     /** Where v (mm or mm/h) sits along a bar of equal-width bins, 0..1: bin k spans [edges[k], edges[k+1]),
      *  log-spaced inside the bin; the last bin is the open-ended top (white). */
@@ -78,7 +83,7 @@
 
     function lut(enc, kind) {
         var out = new Uint8ClampedArray(256 * 4), rate = kind === 'rate';
-        var edges = rate ? RATE_EDGES : EDGES;
+        var edges = rate ? RATE_EDGES : (kind === 'day' ? DAY_EDGES : EDGES);
         for (var i = 2; i < 256; i++) {
             var v = rate ? idxToRate(i, enc) : idxToMm(i, enc), k = -1;
             for (var j = 0; j < edges.length; j++) if (v >= edges[j]) k = j;
@@ -251,8 +256,8 @@
      *  the RT monitor's .ir-rain-legend-* classes, or any page CSS that styles them). Tick offsets are inline, so
      *  the pages' :first-child / :last-child tick rules no longer apply. */
     function barHtml(barClass, tickClass, kind) {
-        var rate = kind === 'rate', n = COLORS.length, sw = '';
-        var edges = rate ? RATE_EDGES : EDGES, tc = tickClass || 'ir-rain-legend-ticks';
+        var rate = kind === 'rate', day = kind === 'day', n = COLORS.length, sw = '';
+        var edges = rate ? RATE_EDGES : (day ? DAY_EDGES : EDGES), tc = tickClass || 'ir-rain-legend-ticks';
         for (var i = 0; i < n; i++) {
             var c = COLORS[i];
             sw += '<span style="background:rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (c[3] / 255).toFixed(2) + ')"></span>';
@@ -268,8 +273,8 @@
             return '<div class="' + tc + '">' + s + '<span class="rain-unit" style="left:calc(100% + 5px);'
                 + 'transform:none;white-space:nowrap">' + unit + '</span></div>';
         }
-        var mm = (rate ? RATE_TICKS : TICKS).map(function (t) { return [t[0], t[1] / n]; });
-        var inch = (rate ? RATE_IN_TICKS : IN_TICKS).map(function (v) { return [String(v), barPos(v * MM_PER_IN, edges)]; });
+        var mm = (rate ? RATE_TICKS : (day ? DAY_TICKS : TICKS)).map(function (t) { return [t[0], t[1] / n]; });
+        var inch = (rate ? RATE_IN_TICKS : (day ? DAY_IN_TICKS : IN_TICKS)).map(function (v) { return [String(v), barPos(v * MM_PER_IN, edges)]; });
         return '<div class="rain-axis" style="margin-right:' + (rate ? 30 : 22) + 'px">'    // the unit tag's room
             + row(mm, rate ? 'mm/h' : 'mm')
             + '<div class="' + (barClass || 'ir-rain-legend-bar') + '">' + sw + '</div>'
@@ -310,7 +315,7 @@
 
     window.PardigTotal = {
         COLORS: COLORS, EDGES: EDGES, TICKS: TICKS,
-        idxToMm: idxToMm, idxToRate: idxToRate, load: load, piece: piece, addTo: addTo, update: update,
+        idxToMm: idxToMm, idxToRate: idxToRate, lut: lut, load: load, piece: piece, addTo: addTo, update: update,
         loadAtlas: loadAtlas, rateFrame: rateFrame, nearestFrame: nearestFrame, valueText: valueText,
         rampCss: rampCss, barHtml: barHtml, attribution: attribution, inText: inText, MM_PER_IN: MM_PER_IN,
         CREDIT_HTML: CREDIT_HTML, RATE_CREDIT_HTML: RATE_CREDIT_HTML, ATTRIB_HTML: ATTRIB_HTML, EXPORT_CREDIT: EXPORT_CREDIT

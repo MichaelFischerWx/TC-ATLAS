@@ -1260,6 +1260,14 @@ html, body { margin: 0; padding: 0; }
    modes are exclusive). 22 equal-width discrete bins; white = the 75 mm/h cap. */
 .ir-rain-global-legend { width: 212px; bottom: 64px; }   /* clear the attribution line + status bar */
 .ir-rain-legend-title { font-weight: 600; margin-bottom: 4px; }
+/* Rate | 12 h | 24 h switch at the top of the rain legend */
+.ir-rain-global-legend .ir-rain-seg { display: flex; margin-bottom: 6px; }
+.ir-rain-seg .ir-mode-btn { flex: 1 1 0; padding: 4px 2px; white-space: nowrap; }
+@media (max-width: 768px) { .ir-rain-seg .ir-mode-btn { padding: 9px 2px; } }
+.ir-rain-seg .ir-mode-btn:disabled { opacity: 0.4; cursor: default; }
+/* A 12/24 h total is one still image: playback controls are off */
+#ir-global-anim-panel.rain-total .rt-anim-row button,
+#ir-global-anim-panel.rain-total .rt-anim-row input { opacity: 0.35; cursor: default; }
 .ir-rain-legend-bar {
     display: flex;
     height: 9px;

@@ -2217,6 +2217,9 @@
     // network at all (kills the z5-z7 404 spam over open ocean). Non-packed
     // frames — and any pack/index failure — fall back to a plain tile GET, so
     // this is safe across mixed rollover windows and rollbacks.
+    // Index path of frames whose index is not <frame>/index.json: "<product>|<ts>" -> path
+    // (rolling rain totals keep theirs in a folder named by the pack's hash).
+    var _mosaicPackRel = {};
     var _packIdxCache = {};   // "<product>|<ts>[|<rel>]" -> Promise<index|null|false>
     // rel = index path relative to the frame dir (default the base index.json;
     // the base index's "z5" names the global-z5 one). missingIsFinal: a 404/403
@@ -2279,13 +2282,13 @@
             return _rtFetch(url).then(function (r) { return r.ok ? r.blob() : null; })
                 .catch(function () { return null; });
         }
-        var m = url.match(/^(.*\/(ir|vis|wv|rain))\/(\d{12})\/(\d+)\/(\d+)\/(\d+)\.png$/);
+        var m = url.match(/^(.*\/(ir|vis|wv|rain|rain12|rain24))\/(\d{12})\/(\d+)\/(\d+)\/(\d+)\.png$/);
         if (!m) return plain();
         var product = m[2], ts = m[3], key = m[4] + '/' + m[5] + '/' + m[6];
         var pf = _mosaicPackFrames[product];
         if (!pf || !pf[ts]) return plain();
         var base = m[1] + '/' + ts;
-        return _packIndexFor(base, product, ts).then(function (ix) {
+        return _packIndexFor(base, product, ts, _mosaicPackRel[product + '|' + ts]).then(function (ix) {
             if (!ix || !ix.tiles) return plain();
             var e = ix.tiles[key];
             if (e) return _packRangeRead(base + '/' + (ix.pack || 'pack.bin'), e, plain);
@@ -2833,6 +2836,19 @@
             cb(_rainIdxToRate(rec.cx.getImageData(p.px, p.py, 1, 1).data[0]));
         }, url);
     }
+    // Hover text of the shown 12/24 h total at (lat, lon); cb(null) = no data.
+    function _rainWindowTextAt(lat, lon, cb) {
+        var p = _z4Pixel(lat, lon), w = _rainWindow(), PT = window.PardigTotal;
+        if (!p || !w || !PT) { cb(null); return; }
+        _inspectSampleTile(4, p.tx, p.ty, function (rec) {
+            var i = (rec && rec.cx) ? rec.cx.getImageData(p.px, p.py, 1, 1).data[0] : 1;   // absent tile = under 1 mm
+            if (!i) { cb(null); return; }
+            var enc = _rainManifest.totals.encoding, mm = PT.idxToMm(i, enc);
+            cb(w.hours + ' h rain: ' + (i === 1 ? '< 1 mm'
+                : i === 255 ? Math.round(mm) + '+ mm (' + PT.inText(mm) + '+ in)'
+                : (mm < 10 ? mm.toFixed(1) : Math.round(mm)) + ' mm (' + PT.inText(mm) + ' in)'));
+        }, _rainTotalTileUrl(w.ts, 4, p.tx, p.ty));
+    }
     function _mosaicTbAt(lat, lon, cb, ts) {
         if (ts && _IR2A) {   // a specific (e.g. rain-paired, archived) IR frame
             var q = _z4Pixel(lat, lon);
@@ -2870,6 +2886,15 @@
     }
     function _inspectAt(lat, lon, clientX, clientY) {
         var seq = ++_inspectSeq;
+        if (_rainLoopOn && _rainTotalOn() && _rainLayer) {
+            // Rolling total: no satellite under it, so the total alone.
+            _rainWindowTextAt(lat, lon, function (txt) {
+                if (seq !== _inspectSeq) return;
+                if (!txt || !_inspectOn || document.documentElement.getAttribute('data-view') !== 'map') { _inspectTipOff(); return; }
+                _inspectShowTip(clientX, clientY, null, txt);
+            });
+            return;
+        }
         if (_rainLoopOn && _ir2aLayer && _rainLayer) {
             // Rain mode: the shown rain frame + the IR frame paired with it.
             var rts = _rainLayer.currentFrame(), its = _ir2aLayer.currentFrame();
@@ -5940,7 +5965,8 @@
         var btns = seg.querySelectorAll('.ir-mode-btn');
         for (var i = 0; i < btns.length; i++) {
             var m = btns[i].getAttribute('data-mode');
-            var on = _satHidden ? (m === 'off') : (m === globalProduct);
+            // A rain total is drawn with no satellite under it.
+            var on = (_satHidden || (_gRainOn && _rainTotalOn())) ? (m === 'off') : (m === globalProduct);
             btns[i].classList.toggle('ir-mode-active', on);
         }
     }
@@ -6507,6 +6533,11 @@
     var _RAIN_ROOT = 'https://cdn.tcatlas.org/pardig-v1/rain';
     var _RAIN_LOOP_FRAMES = 24;          // newest 6 h at 15 min
     var _gRainOn = false;
+    // 'rate' = the 15-min loop; '12' / '24' = the rolling total of the newest
+    // 12 / 24 h (frames.json "totals"; one still image on the plain map - hours
+    // of rain over a single cloud picture would mislead).
+    var _rainMode = 'rate';
+    var _rainLayerKey = '';              // what _rainLayer draws (rate, or one total's build)
     var _rainManifest = null;            // frames.json
     var _rainLayer = null;               // createMosaicGLLayer instance
     var _rainLoopOn = false;             // the global loop is the rain timeline
@@ -6576,7 +6607,17 @@
         return out;
     }
     function _rainTileUrl(f, z, x, y) { return _RAIN_ROOT + '/' + f + '/' + z + '/' + x + '/' + y + '.png'; }
+    function _rainTotalOn() { return _rainMode !== 'rate'; }
+    /** Manifest entry of a total window (default: the selected one), or null. */
+    function _rainWindow(mode) {
+        var t = _rainManifest && _rainManifest.totals;
+        return (t && t.windows && t.windows[mode || _rainMode]) || null;
+    }
+    function _rainTotalTileUrl(f, z, x, y) {
+        return _RAIN_ROOT + _rainMode + '/' + f + '/' + z + '/' + x + '/' + y + '.png';
+    }
     function _rainLoopTimes() {
+        if (_rainTotalOn()) { var w = _rainWindow(); return w ? [w.ts] : []; }
         var f = (_rainManifest && _rainManifest.frames) || [];
         return f.slice(-_RAIN_LOOP_FRAMES);
     }
@@ -6601,6 +6642,19 @@
         var pf = {}, pins = {};
         (m.frames || []).forEach(function (t) { pf[t] = 1; });
         _mosaicPackFrames.rain = pf;
+        ['12', '24'].forEach(function (h) {
+            var w = m.totals && m.totals.windows && m.totals.windows[h], p = 'rain' + h;
+            if (!w) return;
+            (_mosaicPackFrames[p] = _mosaicPackFrames[p] || {})[w.ts] = 1;
+            var k = p + '|' + w.ts;
+            if (_mosaicPackRel[k] && _mosaicPackRel[k] !== w.index) {
+                // Same window rebuilt with late frames: drop the earlier build's tiles.
+                var part = '/' + p + '/' + w.ts + '/';
+                Array.from(_v3BlobLRU.keys()).forEach(function (u) { if (u.indexOf(part) >= 0) _v3BlobLRU.delete(u); });
+                Object.keys(_inspectTileCache).forEach(function (u) { if (u.indexOf(part) >= 0) delete _inspectTileCache[u]; });
+            }
+            _mosaicPackRel[k] = w.index;
+        });
         Object.keys(m.ir_pair || {}).forEach(function (k) { if (m.ir_pair[k]) pins[m.ir_pair[k]] = 6; });
         ['ir', 'vis', 'wv'].forEach(function (p) { _pinPackFrames(p, pins); });
     }
@@ -6631,13 +6685,18 @@
             .catch(function () {});
     }
     function _rainEnsureLayer(times) {
+        var total = _rainTotalOn(), w = _rainWindow();
+        var key = total ? _rainMode + '|' + w.ts + '|' + w.index : 'rate';
+        if (_rainLayer && _rainLayerKey !== key) _rainDestroyLayer();
+        _rainLayerKey = key;
         if (_rainLayer) { _rainLayer.setFrames(times); return; }
+        var url = total ? _rainTotalTileUrl : _rainTileUrl;
         var zmax = (_rainManifest && _rainManifest.zmax) || 4;
         _rainLayer = window.createMosaicGLLayer({
-            id: 'rain-idx', tileUrl: _rainTileUrl, frames: times,
+            id: 'rain-idx', tileUrl: url, frames: times,
             maxZoom: zmax, baseMaxZoom: zmax, tileSize: 512,
-            fetchTile: function (f, z, x, y) { return _v3TileBlob(_rainTileUrl(f, z, x, y)); },
-            lut: _rainLut(),
+            fetchTile: function (f, z, x, y) { return _v3TileBlob(url(f, z, x, y)); },
+            lut: total ? new Uint8Array(window.PardigTotal.lut(_rainManifest.totals.encoding, 'day')) : _rainLut(),
             onError: function (m) { console.error('[rain] ' + m); }
         });
         // z350 = the radar pane's level: above the satellite (200), below
@@ -6660,7 +6719,8 @@
             on: function (ev, cb) { if (ev === 'load') setTimeout(cb, 0); return this; },
             setOpacity: function (o) {
                 if (!(o > 0)) return;
-                if (_ir2aLayer) { _ir2aLayer.setOpacity(o); _ir2aLayer.setFrame(i); }
+                if (_ir2aLayer && _rainTotalOn()) _ir2aLayer.setOpacity(0);
+                else if (_ir2aLayer) { _ir2aLayer.setOpacity(o); _ir2aLayer.setFrame(i); }
                 if (_rainLayer) { _rainLayer.setOpacity(1); _rainLayer.setFrame(i); }
             },
             remove: function () {}, setZIndex: function () { return this; }
@@ -6671,6 +6731,11 @@
      *  false means "not rain mode" and the normal loop builds instead. */
     function _rainBuildLoop() {
         if (!_gRainOn || !_rainManifest || _IR2A_DEV || !_ir2aEligible()) return false;
+        if (_rainTotalOn() && !(_rainWindow() && window.PardigTotal)) {
+            var lost = _rainMode;
+            _rainMode = 'rate';
+            _rtToast('The ' + lost + ' h rain total isn’t available right now — showing the rain rate.');
+        }
         var times = _rainLoopTimes();
         if (!times.length) return false;
         _ir2aProduct = globalProduct;
@@ -6685,7 +6750,7 @@
         removeGIBSOverlay(map, gibsIRLayers); gibsIRLayers = [];
         removeGIBSOverlay(map, gibsVisLayers); gibsVisLayers = [];
         _rainLoopOn = true;
-        _ir2aBuild(_rainIrTimes(times), true);
+        if (!_rainTotalOn()) _ir2aBuild(_rainIrTimes(times), true);
         _rainEnsureLayer(times);
         globalAnimFrameTimes = times.slice();
         globalAnimFrameLayers = [];
@@ -6698,9 +6763,44 @@
         showGlobalAnimFrame(globalAnimIndex);
         updateGlobalAnimControls('ready');
         _rainLegend(true);
-        if (_globalAnimAutoplay) startGlobalAnimation();
+        _rainDockSync();
+        if (_globalAnimAutoplay && !_rainTotalOn()) startGlobalAnimation();
         return true;
     }
+
+    /** Dock + satellite buttons for the shown rain mode: a total is one still
+     *  image (no playback) with no infrared under it (no Tb colorbar). */
+    function _rainDockSync() {
+        var total = _gRainOn && _rainTotalOn();
+        var dock = document.getElementById('ir-global-anim-panel');
+        if (dock) {
+            if (total || dock.classList.contains('rain-total')) {
+                dock.querySelectorAll('.rt-anim-row button, .rt-anim-row input').forEach(function (b) { b.disabled = total; });
+            }
+            dock.classList.toggle('rain-total', total);
+        }
+        var cb = document.getElementById('ir-global-colorbar');
+        if (cb) cb.style.display = (!total && !_satHidden && (globalProduct === 'ir' || globalProduct === 'combo')) ? '' : 'none';
+        _refreshAnimSlider();
+        _syncSatSegment();
+    }
+    /** Pick what Rain shows: 'rate', '12' or '24' (hours). Turns Rain on if needed. */
+    window._gSetRainMode = function (mode) {
+        if (mode !== '12' && mode !== '24') mode = 'rate';
+        if (!_gRainOn) { window._gToggleRain(mode); return; }
+        if (mode === _rainMode) return;
+        if (mode !== 'rate' && !_rainWindow(mode)) return;
+        if (!_rainTotalOn()) _rainRatePlaying = globalAnimPlaying;    // resume the loop when back on the rate
+        var play = mode === 'rate' && _rainRatePlaying;
+        if (globalAnimFrameLayers.length) cleanupGlobalAnimation();
+        _rainMode = mode;
+        _globalAnimPendingScrub = null;
+        _globalAnimAutoplay = play;
+        loadGlobalAnimation();
+        if (_rtLayersPanelOpen) _renderLayersPanel();
+        _ga('rt_global_rain_mode', { mode: mode });
+    };
+    var _rainRatePlaying = false;
 
     /** mm (or mm/h) as inches text (pardig_total.js's rounding when loaded). */
     function _rainIn(mm) {
@@ -6735,6 +6835,17 @@
             el = document.createElement('div');
             el.id = 'ir-rain-global-legend';
             el.className = 'ir-radar-global-legend ir-rain-global-legend';
+            el.addEventListener('click', function (e) {
+                var b = e.target.closest && e.target.closest('.ir-rain-seg button');
+                if (b && !b.disabled) window._gSetRainMode(b.getAttribute('data-rain'));
+            });
+            host.appendChild(el);
+        }
+        // Rebuilt when the mode changes, or when a total appears or disappears.
+        var total = _rainTotalOn(), win = _rainWindow();
+        var sig = _rainMode + (_rainWindow('12') ? 'a' : '') + (_rainWindow('24') ? 'b' : '');
+        if (el.getAttribute('data-sig') !== sig) {
+            el.setAttribute('data-sig', sig);
             var n = _RAIN_COLORS.length, sw = '';
             for (var i = 0; i < n; i++) {
                 var c = _RAIN_COLORS[i];
@@ -6743,17 +6854,28 @@
             function tick(label, k) { return '<span style="left:' + (k / n * 100).toFixed(1) + '%">' + label + '</span>'; }
             // mm/h above the bar, in/h below (pardig_total.js; same 22 colors and bins as _RAIN_COLORS/_RAIN_EDGES)
             var PT = window.PardigTotal;
-            el.innerHTML = '<div class="ir-rain-legend-title">Rain rate' + (PT ? '' : ' (mm/h)') + '</div>'
-                + (PT ? PT.barHtml(null, null, 'rate')
+            // The switch is a control, not part of a saved figure (html2canvas skips the attribute).
+            var seg = '<div class="ir-mode-segment ir-rain-seg" role="group" aria-label="Rain shown" data-html2canvas-ignore="true">'
+                + [['rate', 'Rate', 'Rain rate, looped over the newest 6 h'],
+                   ['12', '12 h', 'Rain that fell in the newest 12 h of data'],
+                   ['24', '24 h', 'Rain that fell in the newest 24 h of data']].map(function (o) {
+                    var off = o[0] !== 'rate' && !(_rainWindow(o[0]) && PT), act = o[0] === _rainMode;
+                    return '<button type="button" class="ir-mode-btn' + (act ? ' ir-mode-active' : '') + '" data-rain="' + o[0]
+                        + '" aria-pressed="' + act + '" title="' + (off ? 'Not available right now' : o[2]) + '"'
+                        + (off ? ' disabled' : '') + '>' + o[1] + '</button>';
+                }).join('') + '</div>';
+            el.innerHTML = seg + '<div class="ir-rain-legend-title">' + (total ? win.hours + ' h rain total' : 'Rain rate' + (PT ? '' : ' (mm/h)')) + '</div>'
+                + (PT ? PT.barHtml(null, null, total ? 'day' : 'rate')
                       : '<div class="ir-rain-legend-bar">' + sw + '</div>'
                         + '<div class="ir-rain-legend-ticks">' + tick('0.2', 0) + tick('1', 4) + tick('5', 9)
                         + tick('20', 14) + tick('50', 19) + tick('75', n - 1) + '</div>')
                 + '<div class="ir-rain-legend-age" id="ir-rain-legend-age"></div>'
-                + '<div class="ir-rain-legend-src">' + _RAIN_CREDIT_HTML + '</div>';
-            el.title = 'AI rain-rate estimate from geostationary satellite imagery, 0.1° every 15 min. '
+                + '<div class="ir-rain-legend-src">' + (total ? PT.CREDIT_HTML : _RAIN_CREDIT_HTML) + '</div>';
+            el.title = total ? 'AI rain estimate from geostationary satellite imagery, added up every 15 min over the newest '
+                + win.hours + ' h of data. An estimate, not a gauge: single spots can read far too high. White = 600 mm or more.'
+                : 'AI rain-rate estimate from geostationary satellite imagery, 0.1° every 15 min. '
                 + 'Posted in batches 2–8 h after valid time. White = the model’s 75 mm/h cap. '
                 + 'Each rain frame shows the IR frame within 5 min of it.';
-            host.appendChild(el);
         }
         el.style.display = '';
         _rainPlaceLegend();
@@ -6761,6 +6883,12 @@
         function age() {
             var a = document.getElementById('ir-rain-legend-age'), f = _rainManifest && _rainManifest.frames;
             if (!a || !f || !f.length) return;
+            var w = _rainTotalOn() && _rainWindow();
+            if (w) {
+                a.textContent = 'Ending ' + fmtUTC(w.ts) + ' · ' + _rainAge(w.ts) + ' ago'
+                    + (w.frames < w.expected ? ' · ' + w.frames + ' of ' + w.expected + ' frames, so it may read low' : '');
+                return;
+            }
             var t = f[f.length - 1];
             a.textContent = 'Newest ' + fmtUTC(t, { date: false }) + ' · ' + _rainAge(t) + ' ago';
         }
@@ -6906,6 +7034,7 @@
     function _rainStop(restoreBase) {
         if (!_gRainOn) return;
         _gRainOn = false;
+        _rainMode = 'rate';
         _rainLoadSeq++;                         // void an in-flight manifest load
         var btn = document.getElementById('ir-rain-mode-btn');
         if (btn) btn.classList.remove('active');
@@ -6917,6 +7046,7 @@
         _rainDestroyLayer();
         if (restoreBase !== false) _rainRestoreBase();
         else { _rainPrevProduct = null; _rainPrevCmap = null; }
+        _rainDockSync();
         if (_satHidden) return;
         // Back to the live IR: still frame, or the live loop if one was playing.
         if (wasPlaying) { _globalAnimAutoplay = true; loadGlobalAnimation(); }
@@ -6924,13 +7054,15 @@
         _setGlobalSatTimeLabel();
     }
     /** Toggle the global-map rain overlay. */
-    window._gToggleRain = function () {
+    window._gToggleRain = function (mode) {
         if (_gRainOn) { _rainStop(true); return; }
         if (!window.LFLET_GL || !window.createMosaicGLLayer) { _rtToast('Rain needs the GL map'); return; }
         if (_gRadarOn) window._gToggleRadar();          // different timeline (last hour)
         if (_rt3DOn) _rt3DToggle();                     // 3D relief drapes the live IR only
         if (_satHidden) { globalProduct = 'ir'; _setSatelliteHidden(false); }
         _gRainOn = true;
+        _rainMode = (mode === '12' || mode === '24') ? mode : 'rate';
+        _rainRatePlaying = globalAnimPlaying;
         var btn = document.getElementById('ir-rain-mode-btn');
         if (btn) btn.classList.add('active');
         _refreshLayersCount();
@@ -7206,7 +7338,7 @@
         var nFrames = globalAnimFrameLayers.length;
         if (slider) {
             if (nFrames > 0) {
-                slider.disabled = false;
+                slider.disabled = _gRainOn && _rainTotalOn();
                 slider.max = String(nFrames - 1);
                 slider.value = String(globalAnimIndex);
             } else if (latestGIBSTime) {
@@ -7288,6 +7420,7 @@
 
     /** Start global animation loop */
     function startGlobalAnimation() {
+        if (_gRainOn && _rainTotalOn()) return;      // a rain total is one still image
         if (!globalAnimReady) {
             // Frames not built yet: start loading AND remember to auto-play when
             // they finish, so the first Play click actually animates (previously it
@@ -7634,7 +7767,7 @@
                     return item('3d', '<svg class="icon-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>', '3D cloud tops', on(d3Btn))
                         + (globeBtn ? item('globe', '<svg class="icon-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/></svg>', 'Globe view', on(globeBtn)) : '')
                         + item('radar', '◈', 'US radar', on(radarBtn))
-                        + item('rain', _RAIN_DROP_SVG, 'Rain rate (PARDIG)', on(rainBtn))
+                        + item('rain', _RAIN_DROP_SVG, 'Rain (PARDIG)', on(rainBtn))
                         + item('measure', '↔\uFE0E', 'Measure distance', on(measBtn))
                         + item('mw', '◉', 'Microwave', on(mwTopBtn))
                         + item('mwopts', '▾', 'Microwave options…', null)
@@ -7707,6 +7840,12 @@
                 for (var mi = 0; mi < modeBtns.length; mi++) {
                     modeBtns[mi].addEventListener('click', function (e) {
                         var m = e.target.getAttribute('data-mode');
+                        // A 12/24 h rain total already hides the satellite: Off is
+                        // where it is, and a band means "back to the satellite".
+                        if (_gRainOn && _rainTotalOn()) {
+                            if (m === 'off') return;
+                            _rainStop(true);
+                        }
                         if (m === 'off') { _setSatelliteHidden(true); return; }
                         // A band click always brings the satellite back. Adopt
                         // the target product first, then rebuild for it — avoids
@@ -7770,11 +7909,13 @@
                 rainBtn.id = 'ir-rain-mode-btn';
                 rainBtn.type = 'button';
                 rainBtn.title = 'Rain rate — Google DeepMind PARDIG, an experimental AI estimate from satellite imagery '
-                    + '(0.1°, every 15 min). Posted in batches 2–8 h after valid time; loops with the IR from the same times underneath.';
+                    + '(0.1°, every 15 min). Posted in batches 2–8 h after valid time; loops with the IR from the same times underneath. '
+                    + 'Its legend switches to 12 h and 24 h totals.';
                 rainBtn.innerHTML = '<span class="ir-radar-mode-glyph" aria-hidden="true">' + _RAIN_DROP_SVG
                     + '</span><span class="ir-radar-mode-text">Rain</span>';
                 rainBtn.addEventListener('click', function () { window._gToggleRain(); });
-                if (/[?&]rain=1\b/.test(location.search)) setTimeout(function () { window._gToggleRain(); }, 0);
+                var rainQ = /[?&]rain=(1|12|24)(?=&|$)/.exec(location.search);    // 1 = rate, 12 / 24 = totals
+                if (rainQ) setTimeout(function () { window._gToggleRain(rainQ[1]); }, 0);
 
                 // ── Measure tool toggle (sibling of 3D / Radar) ────────────
                 // Drag anywhere on the map for a great-circle distance readout
@@ -29060,7 +29201,21 @@
             tooltip: 'AI rain-rate estimate from geostationary satellite imagery (Google DeepMind PARDIG, '
                 + 'experimental), 0.1° every 15 min. Turning it on loops the newest 6 h of rain over '
                 + 'grayscale IR from the same times, 2–8 h behind real time.',
-            checked: !!_gRainOn
+            checked: _gRainOn && !_rainTotalOn()
+        });
+        ['12', '24'].forEach(function (h) {
+            var m = _rainManifest || _rainPeek, w = m && m.totals && m.totals.windows && m.totals.windows[h];
+            if (!w) return;
+            html += row({
+                action: 'rain', dataName: h,
+                label: '<b>' + h + ' h rain total</b>',
+                substatus: h + ' h ending ' + fmtUTC(w.ts) + (w.frames < w.expected ? ' · ' + w.frames + ' of ' + w.expected + ' frames' : ''),
+                ramp: '<span class="ir-menu-ramp" aria-hidden="true" style="background:' + _rainRampCss() + '"></span>',
+                units: 'mm',
+                tooltip: 'How much rain fell in the newest ' + h + ' h of PARDIG data (AI estimate, experimental), '
+                    + 'drawn on the plain map without the satellite. Updates about every 6 h.',
+                checked: _gRainOn && _rainMode === h
+            });
         });
 
         var envOn = envLayers.filter(function (L_) { return !!_rtEnvActive[L_.name]; }).length;
@@ -29381,7 +29536,9 @@
             if (on) _activateGenesisProbLayer(name);
             else _deactivateEnvLayer(name);
         } else if (action === 'rain') {
-            if (on !== _gRainOn) window._gToggleRain();
+            if (on) window._gSetRainMode(name || 'rate');
+            else if (_gRainOn) window._gToggleRain();
+            if (_rtLayersPanelOpen) _renderLayersPanel();    // the three rain rows are one choice
         } else if (action === 'env') {
             var layer = (_rtEnvMetadata && _rtEnvMetadata.layers || [])
                 .filter(function (L_) { return L_.name === name; })[0];
@@ -29595,6 +29752,7 @@
     function _exportMapGif() {
         if (typeof window.GIF === 'undefined') { _rtToast('GIF encoder still loading — try again in a moment'); return; }
         var nFrames = globalAnimFrameLayers.length;
+        if (_gRainOn && _rainTotalOn()) { _rtToast('A rain total is a single image — save it as a PNG.'); return; }
         if (!globalAnimReady || nFrames < 2) {
             _rtToast('Press ▶\uFE0E to load the animation first, then export a GIF');
             return;

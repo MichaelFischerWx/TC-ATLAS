@@ -8,7 +8,7 @@
 # nearest in time, rewrites pardig-v1/rain/frames.json and prunes frames older
 # than 72 h, then updates the per-storm rain totals (pardig-v1/storms/<ID>/)
 # that the storm cards draw. Cost: ~144 short runs/day (~5-10 s each) + 4 batch builds/day
-# (~1-2 min each) at 1 vCPU / 2 GiB, roughly $1-2/mo; R2 upload ~40 MB/batch.
+# (~1-2 min each; the 12/24 h totals read 96 frames) at 1 vCPU / 4 GiB, roughly $1-2/mo; R2 upload ~40 MB/batch.
 #
 # Usage:  ./deploy_pardig_job.sh            # build + deploy + schedule
 #         ./deploy_pardig_job.sh --no-build # re-apply job/scheduler config only
@@ -38,7 +38,7 @@ if [[ "${1:-}" != "--no-build" ]]; then
 fi
 
 # max-retries 0: a failed slot is simply retried by the next one 10 min later.
-ARGS=(--region "${REGION}" --image "${IMAGE}" --memory 2Gi --cpu 1 --max-retries 0 --task-timeout 900
+ARGS=(--region "${REGION}" --image "${IMAGE}" --memory 4Gi --cpu 1 --max-retries 0 --task-timeout 900
       --set-env-vars "R2_ENDPOINT_URL=https://4f3e5ab095ae4962e91af5b33c6deb54.r2.cloudflarestorage.com,R2_BUCKET=tc-atlas-rt"
       --set-secrets "R2_ACCESS_KEY_ID=r2-access-key-id:latest,R2_SECRET_ACCESS_KEY=r2-secret-access-key:latest")
 if gcloud run jobs describe "${JOB_NAME}" --region "${REGION}" >/dev/null 2>&1; then
