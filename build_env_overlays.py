@@ -658,7 +658,7 @@ def _render_filled_png(field: np.ndarray, spec: LayerSpec) -> bytes:
     from PIL import Image
 
     field = np.asarray(field, dtype=np.float32)
-    cmap = matplotlib.colormaps.get_cmap(spec.cmap)
+    cmap = _get_cmap(spec.cmap)
 
     # Discrete bands keyed off `levels_override` (or implicit linspace
     # via vmin/vmax/step). BoundaryNorm produces a stepped colormap so
@@ -812,7 +812,7 @@ def render_contour_geojson(field: np.ndarray, spec: LayerSpec) -> bytes:
     )
     plt.close(fig)
 
-    cmap = matplotlib.colormaps.get_cmap(spec.cmap)
+    cmap = _get_cmap(spec.cmap)
     span = (spec.vmax - spec.vmin) or 1.0
 
     def _split_antimeridian(coords: list) -> list:
@@ -901,10 +901,35 @@ def render_data_png(field: np.ndarray, spec: LayerSpec) -> bytes:
     return buf.getvalue()
 
 
+# Colormaps of our own, looked up by name like matplotlib's. Each stop is
+# (position 0-1, (r, g, b, alpha)).
+_CUSTOM_CMAPS = {
+    # Precipitable water, drawn over 20-70 mm. The dry end fades to clear
+    # so the satellite image shows through; the moist end turns bright and
+    # warm so the deep tropical moisture storms feed on stands out. The
+    # low-end color is the dark navy of the map, so the legend's left end
+    # reads as "blends into the map" even though the legend has no alpha.
+    "tc_pwat": [
+        (0.00, (0.07, 0.10, 0.20, 0.00)),   # 20 mm: clear
+        (0.20, (0.13, 0.27, 0.58, 0.45)),   # 30 mm: faint blue
+        (0.40, (0.10, 0.62, 0.80, 0.80)),   # 40 mm: cyan
+        (0.54, (0.22, 0.80, 0.38, 0.90)),   # 47 mm: green
+        (0.66, (0.96, 0.89, 0.20, 0.95)),   # 53 mm: yellow
+        (0.80, (0.98, 0.50, 0.10, 1.00)),   # 60 mm: orange
+        (0.92, (0.89, 0.11, 0.16, 1.00)),   # 66 mm: red
+        (1.00, (0.93, 0.32, 0.85, 1.00)),   # 70 mm and up: magenta
+    ],
+}
+
+
 def _get_cmap(cmap_name: str):
-    """Wrapper around matplotlib's colormap accessor that uses the
-    non-deprecated `colormaps[name]` interface."""
+    """Return a colormap by name: one of ours from _CUSTOM_CMAPS, or
+    matplotlib's own."""
     import matplotlib
+    if cmap_name in _CUSTOM_CMAPS:
+        from matplotlib.colors import LinearSegmentedColormap
+        return LinearSegmentedColormap.from_list(
+            cmap_name, _CUSTOM_CMAPS[cmap_name])
     return matplotlib.colormaps.get_cmap(cmap_name)
 
 
@@ -2343,12 +2368,12 @@ def build_pwat(date_str: str, hour_str: str, *, forecast_hour: int = 0,
         name="pwat",
         title="Precipitable Water",
         units="mm",
-        vmin=10,
+        vmin=20,
         vmax=70,
         step=10,
-        # Same brown-to-teal scheme as the mid-level RH layer next to it in
-        # the menu, so dry reads brown and moist reads teal in both.
-        cmap="BrBG",
+        # Dry air fades to clear, moist air turns bright and warm: the
+        # layer is for spotting the deep moisture storms grow in.
+        cmap="tc_pwat",
         valid_time=compute_valid_time(date_str, hour_str, forecast_hour),
         forecast_hour=forecast_hour,
         init_cycle=f"{date_str}-{hour_str}",
