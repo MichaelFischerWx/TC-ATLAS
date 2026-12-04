@@ -188,6 +188,7 @@ def read_gfs_field(grib_bytes: bytes, level: int, var: str
             # Specific humidity decodes to the CF short name "q" — the
             # NOMADS toggle is SPFH but cfgrib never uses that spelling.
             "SPFH":  ["q"],
+            "PWAT":  ["pwat"],
         }
         names = candidates.get(var, [var.lower()])
         xname = next((n for n in names if n in ds.data_vars), None)
@@ -233,6 +234,9 @@ GFS_SURFACE_REQUESTS = [
     ("UGRD",  "10_m_above_ground"),
     ("VGRD",  "10_m_above_ground"),
     ("PRMSL", "mean_sea_level"),
+    # Precipitable water: one value for the whole column, so NOMADS files it
+    # under this single-layer level name.
+    ("PWAT",  "entire_atmosphere_(considered_as_a_single_layer)"),
 ]
 
 
@@ -2314,6 +2318,55 @@ def build_midlevel_rh(date_str: str, hour_str: str, *, forecast_hour: int = 0,
     return rh if upload_layer(spec, rh) else None
 
 
+PWAT_LEVEL = "entire_atmosphere_(considered_as_a_single_layer)"
+
+
+def build_pwat(date_str: str, hour_str: str, *, forecast_hour: int = 0,
+               bundle: Optional[dict] = None) -> Optional[bytes]:
+    """Precipitable water (mm): all the water vapor in the column, as
+    the depth of liquid water it would make if it all rained out.
+
+    GFS gives it in kg/m2, which equals mm of water. No smoothing: the
+    field is already smooth, and the moist plumes and dry tongues are
+    the point of the layer.
+    """
+    log.info("Building precipitable water: GFS %s %sZ", date_str, hour_str)
+    fields = _load_fields(date_str, hour_str, forecast_hour,
+                          [("PWAT", PWAT_LEVEL)], bundle=bundle)
+    if fields is None:
+        log.error("PWAT: field load failed")
+        return None
+    pw = regrid_to_global(fields[("PWAT", PWAT_LEVEL)].astype(np.float32))
+    pw = np.clip(pw, 0, None)
+
+    spec = LayerSpec(
+        name="pwat",
+        title="Precipitable Water",
+        units="mm",
+        vmin=10,
+        vmax=70,
+        step=10,
+        # Same brown-to-teal scheme as the mid-level RH layer next to it in
+        # the menu, so dry reads brown and moist reads teal in both.
+        cmap="BrBG",
+        valid_time=compute_valid_time(date_str, hour_str, forecast_hour),
+        forecast_hour=forecast_hour,
+        init_cycle=f"{date_str}-{hour_str}",
+        data_vmin=0,
+        data_vmax=80,
+        render_style="filled",
+        description=(
+            "Precipitable water from the latest GFS 0.25 degree run: all "
+            "the water vapor above a point, given as the depth of water "
+            "(mm) it would make if it all fell as rain. The moist air "
+            "tropical storms grow in usually holds 50 mm or more; lower "
+            "values mark drier air, which can weaken a storm that pulls "
+            "it in."
+        ),
+    )
+    return pw if upload_layer(spec, pw) else None
+
+
 # --------------------------------------------------------------------------
 # Potential intensity family: MPI / ventilation index / ventilated PI
 # --------------------------------------------------------------------------
@@ -3253,6 +3306,7 @@ def main() -> int:
         ("winds_500",     lambda fh, b: build_winds(date_str, hour_str, 500, forecast_hour=fh, bundle=b)),
         ("winds_200",     lambda fh, b: build_winds(date_str, hour_str, 200, forecast_hour=fh, bundle=b)),
         ("rh_700_400",    lambda fh, b: build_midlevel_rh(date_str, hour_str, forecast_hour=fh, bundle=b)),
+        ("pwat",          lambda fh, b: build_pwat(date_str, hour_str, forecast_hour=fh, bundle=b)),
     ]
 
     # Fetch OISST ONCE up front and share it across every consumer — the

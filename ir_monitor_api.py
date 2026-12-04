@@ -9973,7 +9973,7 @@ def get_env_layers():
         ("env", "z500_heights"),
         ("env", "winds_10m"), ("env", "winds_850"),
         ("env", "winds_700"), ("env", "winds_500"), ("env", "winds_200"),
-        ("env", "rh_700_400"), ("env", "sst_oisst"),
+        ("env", "pwat"), ("env", "rh_700_400"), ("env", "sst_oisst"),
         ("env", "sst_anom"), ("env", "sst_rel"),
         # Potential-intensity family — f000 only (PI varies slowly), so
         # these carry a single-hour index.json.
