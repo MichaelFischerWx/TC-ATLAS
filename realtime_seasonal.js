@@ -2308,6 +2308,39 @@
     // Detached layout for the export: theme forced opaque, on-screen
     // attribution stripped (the canvas stamp redraws it as a lockup with
     // the mark), fonts scaled.
+    // The "latest day" label on the daily charts sits up and to the right
+    // of the last point, which runs it past the right edge once the year
+    // is about 70 % through. From then on it sits up and to the left.
+    function _latestLabelSide(anno, doy) {
+        if (doy > 366 * 0.7) {
+            anno.ax = -10;
+            anno.xanchor = 'right';
+            anno.align = 'right';
+        }
+        return anno;
+    }
+
+    // Plotly draws a saved PNG through an <img>, which can't load the
+    // page's DM Sans web font, so the text comes out in a wider system
+    // font while legend spacing and label boxes were measured in DM Sans.
+    // Legend entries then ran into each other and off the right edge.
+    // Saved figures use the system font for both steps instead.
+    var EXPORT_FONT_FAMILY = 'system-ui, -apple-system, BlinkMacSystemFont, ' +
+        '"Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    function _systemFontsDeep(obj) {
+        if (!obj || typeof obj !== 'object') return obj;
+        Object.keys(obj).forEach(function (key) {
+            var v = obj[key];
+            if (!v || typeof v !== 'object') return;
+            if (/font$/i.test(key) && typeof v.family === 'string' &&
+                    /DM Sans/i.test(v.family)) {
+                v.family = EXPORT_FONT_FAMILY;
+            }
+            _systemFontsDeep(v);
+        });
+        return obj;
+    }
+
     function _exportLayout(layout, fontK, isDark) {
         var out = JSON.parse(JSON.stringify(layout || {}));
         out.paper_bgcolor = isDark ? '#0d1117' : '#ffffff';
@@ -2316,6 +2349,9 @@
             return !_isWatermarkAnnotation(a);
         });
         _scaleFontsDeep(out, fontK);
+        out.font = out.font || {};
+        out.font.family = EXPORT_FONT_FAMILY;
+        _systemFontsDeep(out);
         // A phone pins legend entries to a fraction of its narrow width;
         // the export is at least 1400 px wide, so let them flow again.
         if (out.legend && out.legend.entrywidthmode === 'fraction') {
@@ -4504,7 +4540,8 @@
         // of the chart) and the anomaly variants (most years near zero
         // and concentrated below the inset's y range).
         layout.geo2 = _insetGeoLayout(_pickInsetDomain());
-        if (latestAnno) layout.annotations.push(latestAnno);
+        if (latestAnno) layout.annotations.push(
+            _latestLabelSide(latestAnno, latestAnno.x));
         _applyDataCredit(layout, [OISST_CREDIT_DAILY,
             'Domain: ' + _regionDomainText(region) +
             (variable === 'sst_rel' ? ' ' + _relativeSstNote() : '') +
@@ -4942,8 +4979,10 @@
                     arrowcolor: BRAND.orange_line,
                     ax: 10, ay: -34,
                     xanchor: 'left', yanchor: 'bottom', align: 'left',
+                    // System font, as on the SST label: the box is sized
+                    // to the measured text (see EXPORT_FONT_FAMILY).
                     font: { size: 12, color: BRAND.orange,
-                            family: 'DM Sans, system-ui, sans-serif' },
+                            family: EXPORT_FONT_FAMILY },
                     bgcolor: isDarkS ? 'rgba(15,23,42,0.78)'
                                      : 'rgba(255,255,255,0.82)',
                     bordercolor: 'rgba(251,146,60,0.55)',
@@ -5006,7 +5045,8 @@
                 bordercolor: BRAND.hoverBorder,
                 font: { color: BRAND.hoverText, size: 12 },
             },
-            annotations: latestAnno ? [latestAnno] : [],
+            annotations: latestAnno
+                ? [_latestLabelSide(latestAnno, latestAnno.x)] : [],
         };
         // Region inset map — matches the SST Daily / Monthly paths so
         // the user always knows which region the shear time series is
