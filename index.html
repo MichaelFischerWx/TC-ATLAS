@@ -265,7 +265,9 @@
         .live-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: 8px; background: var(--cta-bg); color: #fff; font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background 0.15s; }
         .live-cta:hover { background: var(--cta-bg-hover); }
         .live.is-quiet .live-dot { background: var(--text-dim); box-shadow: none; animation: none; }
-        .live-cta-bottom { display: none; }
+        /* Under the tiles, so it sits with the storms however few there are
+           (at the right of the heading it floated alone beside two tiles). */
+        .live-cta-bottom { margin-top: 16px; }
         @keyframes livePulse {
             0%   { box-shadow: 0 0 0 0 rgba(244, 115, 33, 0.5); }
             70%  { box-shadow: 0 0 0 7px rgba(244, 115, 33, 0); }
@@ -356,7 +358,6 @@
             }
             .live, .tools, .examples, .updates { padding-left: 16px; padding-right: 16px; }
             .update-lines a { flex-direction: column; gap: 2px; }
-            .live-head .live-cta { display: none; }
             .live-cta-bottom { display: flex; margin-top: 12px; }
             .storm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
             .tool-list, .example-grid { grid-template-columns: 1fr; }
@@ -427,7 +428,6 @@
                 <h2 class="live-title" id="live-title"><span class="live-dot" aria-hidden="true"></span>Active now</h2>
                 <p class="live-meta" id="live-meta" role="status">Loading live storms&hellip;</p>
             </div>
-            <a class="live-cta" href="realtime_ir.html">Open the Real-Time Monitor <span aria-hidden="true">&rarr;</span></a>
         </div>
         <div class="storm-tiles" id="storm-tiles">
             <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:58%"></i></span><span class="storm-tile-int"><i class="sk" style="width:72%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:46%"></i></span></span></div>
@@ -672,8 +672,8 @@
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(render)
             .catch(function (e) {
-                showEmpty('Live storms couldn&rsquo;t be loaded just now. ' +
-                    '<a href="realtime_ir.html">Open the Real-Time Monitor &rarr;</a>',
+                // The Real-Time Monitor button sits right under this message.
+                showEmpty('Live storms couldn&rsquo;t be loaded just now.',
                     'Live storms unavailable');
                 try { console.warn('[TC-ATLAS] active storms unavailable:', e); } catch (x) {}
             })
