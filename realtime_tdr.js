@@ -2759,7 +2759,7 @@
             '<div class="exp-verif-note"><b>Strong winds.</b> Grouped by the sonde, as in the hurricane-force rows, SEAR always looks low on the ' +
             'strongest sondes: picking the sondes that came in strongest also picks the ones that beat the typical value. Grouped by SEAR&rsquo;s own ' +
             'value, on sondes it never learned from, it shows no consistent high or low bias at hurricane force; its typical miss at 96&nbsp;kt and ' +
-            'above is about 9&ndash;10&nbsp;kt. A single storm can be off by 10&nbsp;kt or more in either direction (Isaias 9 Oct: SEAR about 15&nbsp;kt ' +
+            'above is about 9&ndash;10&nbsp;kt. A single storm can be off by 10&nbsp;kt or more in either direction (Isaias 9 Oct: SEAR about 18&nbsp;kt ' +
             'above most eyewall sondes near the peak). Where several eyewall sondes disagree with SEAR the same way, go with the sondes; the ' +
             'eyewall-sonde flag marks only sondes above SEAR. A flight&rsquo;s strongest SEAR value usually sits below the storm&rsquo;s true peak, ' +
             'because the passes rarely cross the strongest spot.</div>';
