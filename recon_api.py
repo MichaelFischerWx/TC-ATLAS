@@ -667,6 +667,16 @@ def _decode_tempdrop_profile(text: str) -> dict:
     return {"mandatory": mand, "sig_temp": sig_t, "sig_wind": sig_w}
 
 
+def _join_62626(text: str) -> str:
+    """The 62626 remark line is wrapped at a fixed width, often INSIDE a token:
+    'WL\\n150 10100 078', 'WL150 2\\n5517' (Isaias 2026-10-09 AF301 OB 05-07). Read
+    raw, such a message had no WL150 or MBL (16% of 2026 sonde messages) and, when
+    the break fell in REL/SPG, no position, so the sonde was dropped. Delete the line
+    breaks inside each 62626 ... '=' block (spaces kept). The coded sections wrap
+    between groups and are decoded from the raw text, never from this."""
+    return re.sub(r"62626[^=]*", lambda m: re.sub(r"\r?\n", "", m.group(0)), text)
+
+
 def _parse_tempdrop_bulletin(text: str, fname_dt: datetime) -> list:
     """Parse a REPNT3/REPPN3 TEMP DROP bulletin -> list of dropsonde dicts."""
     out = []
@@ -674,18 +684,21 @@ def _parse_tempdrop_bulletin(text: str, fname_dt: datetime) -> list:
     m = re.search(r"61616\s+(\w+)\s+\w+\s+([A-Z][A-Z0-9\-]+)\s+OB\s+(\d+)", text)
     if m:
         tail, storm, ob = m.group(1).upper(), m.group(2).upper(), m.group(3)
+    # Remarks come from the rejoined 62626 block; \s* (not \s+) between tokens,
+    # because where the wrap fell on a space the archive drops it and tokens touch.
+    rmk = _join_62626(text)
     # dddff with the FM-37 high-wind fold (28660 = 285° / 160 kt) — read literally
     # these lost the hundreds digit on every eyewall drop ≥ 100 kt.
-    mbl = re.search(r"MBL WND\s+(\d{5})", text)
-    wl = re.search(r"WL150\s+(\d{5})", text)
+    mbl = re.search(r"MBL\s*WND\s*(\d{5})", rmk)
+    wl = re.search(r"WL150\s*(\d{5})", rmk)
     mbl_dir, mbl_kt = _td_wind(mbl.group(1)) if mbl else (None, None)
     sfc_dir, sfc_kt = _td_wind(wl.group(1)) if wl else (None, None)
     profile = _decode_tempdrop_profile(text)   # FM-37 mandatory + sig levels (skew-T)
 
     seen = set()
     for mm in re.finditer(
-        r"REL\s+(\d{4})([NS])(\d{5})([EW])\s+(\d{6})"
-        r"(?:\s+SPG?\s+(\d{4})([NS])(\d{5})([EW])\s+(\d{6}))?", text):
+        r"REL\s*(\d{4})([NS])(\d{5})([EW])\s*(\d{6})"
+        r"(?:\s*SPG?\s*(\d{4})([NS])(\d{5})([EW])\s*(\d{6}))?", rmk):
         rlat = _relspg_to_deg(mm.group(1), 2) * (1 if mm.group(2) == "N" else -1)
         rlon = _relspg_to_deg(mm.group(3), 3) * (1 if mm.group(4) == "E" else -1)
         if abs(rlat) < 0.05 or abs(rlon) < 0.05:
@@ -892,11 +905,61 @@ def _hires_decode(raw: bytes):
             "n_levels": len(lv["p_hpa"]), "levels": lv, **_hires_derived(lv)}
 
 
+_WL150_LAYER_M, _WL150_MIN_N, _WL150_MIN_SPAN_M, _WL150_GAP_S = 150.0, 3, 112.5, 40.0
+_WL150_MIN_Z_M = 5.0   # winds below 5 m are ignored: the 1-s BUFR profile ends in a surface record at z = 0 that
+                       # repeats the wind and pressure above it. Skipping it matches the transmitted WL150 more often
+                       # (2026, 220 drops: 82% equal after rounding vs 79%; 98 profiles with the record: 77% vs 70%)
+
+
+def _wl150_op(ws, wd, z, t=None, min_z_m: float = _WL150_MIN_Z_M):
+    """The operational WL150 (Franklin, Black and Valde 2003; NCAR Aspen; the TEMP DROP
+    "WL150 dddff zzz" group): u and v averaged separately, depth-weighted (trapezoids),
+    from the lowest good wind z0 up to z0 + 150 m; at least 3 winds spanning 112.5 m;
+    the layer stops at a gap of more than 40 s and ends at its last reading.
+    Same rules as MLBT external/SEAR/Scripts/wl150.py (tests/test_wl150_op.py checks
+    the two agree). Returns (speed, direction from, z0, n) or None."""
+    pts = []
+    for k in range(len(z)):
+        w, d, h = ws[k], wd[k], z[k]
+        if w is None or d is None or h is None or w < 0 or h < min_z_m:
+            continue
+        pts.append((float(h), float(w), float(d), None if t is None or t[k] is None else float(t[k])))
+    pts.sort(key=lambda p: p[0])
+    uniq = []
+    for p in pts:
+        if not uniq or p[0] > uniq[-1][0]:
+            uniq.append(p)
+    if len(uniq) < _WL150_MIN_N:
+        return None
+    if all(p[3] is not None for p in uniq):
+        for k in range(1, len(uniq)):
+            if abs(uniq[k][3] - uniq[k - 1][3]) > _WL150_GAP_S:
+                uniq = uniq[:k]
+                break
+    z0 = uniq[0][0]
+    lay = [p for p in uniq if p[0] <= z0 + _WL150_LAYER_M]
+    if len(lay) < _WL150_MIN_N or lay[-1][0] - z0 < _WL150_MIN_SPAN_M:
+        return None
+    su = sv = sd = 0.0
+    for a, b in zip(lay[:-1], lay[1:]):
+        dz = b[0] - a[0]
+        ua, va = -a[1] * math.sin(math.radians(a[2])), -a[1] * math.cos(math.radians(a[2]))
+        ub, vb = -b[1] * math.sin(math.radians(b[2])), -b[1] * math.cos(math.radians(b[2]))
+        su += dz * (ua + ub) / 2
+        sv += dz * (va + vb) / 2
+        sd += dz
+    U, V = su / sd, sv / sd
+    return math.hypot(U, V), math.degrees(math.atan2(-U, -V)) % 360, z0, len(lay)
+
+
 def _hires_derived(lv: dict) -> dict:
-    """Layer winds from the full profile: lowest valid wind, WL150 (mean of the
-    lowest 150 m), MBL (lowest 500 m), sounding maximum. Heights are geopotential
-    above the splash point; a level without height is skipped."""
-    out = {"sfc_wind_kt": None, "sfc_dir": None, "sfc_z_m": None, "wl150_kt": None, "mbl_kt": None,
+    """Layer winds from the full profile: lowest valid wind, WL150 (the operational
+    definition, _wl150_op), MBL (mean of the lowest 500 m), sounding maximum. Heights
+    are geopotential above the splash point; a level without height is skipped.
+    wl150_mean_kt is the plain mean of every wind from 0 to 150 m that wl150_kt held
+    before 2026-12; kept for comparison."""
+    out = {"sfc_wind_kt": None, "sfc_dir": None, "sfc_z_m": None, "wl150_kt": None, "wl150_dir": None,
+           "wl150_z0_m": None, "wl150_n": None, "wl150_mean_kt": None, "mbl_kt": None,
            "max_wind_kt": None, "max_wind_p_hpa": None, "max_wind_z_m": None}
     wl, mbl = [], []
     for k in range(len(lv["p_hpa"])):
@@ -912,8 +975,11 @@ def _hires_derived(lv: dict) -> dict:
                 mbl.append(w)
         if out["max_wind_kt"] is None or w > out["max_wind_kt"]:
             out.update(max_wind_kt=w, max_wind_p_hpa=lv["p_hpa"][k], max_wind_z_m=z)
+    op = _wl150_op(lv["wspd_kt"], lv["wdir"], lv["z_m"], lv.get("dt_s"))
+    if op is not None:
+        out.update(wl150_kt=round(op[0], 1), wl150_dir=int(round(op[1])) % 360, wl150_z0_m=round(op[2]), wl150_n=op[3])
     if len(wl) >= 3:
-        out["wl150_kt"] = round(sum(wl) / len(wl), 1)
+        out["wl150_mean_kt"] = round(sum(wl) / len(wl), 1)
     if len(mbl) >= 5:
         out["mbl_kt"] = round(sum(mbl) / len(mbl), 1)
     return out
@@ -922,7 +988,8 @@ def _hires_derived(lv: dict) -> dict:
 def _hires_summary(s: dict) -> dict:
     """The small per-sonde record that rides in the recon blob (no levels)."""
     keys = ("id", "t", "lat", "lon", "splash_lat", "splash_lon", "tail", "ob", "n_levels",
-            "sfc_wind_kt", "sfc_dir", "sfc_z_m", "wl150_kt", "mbl_kt", "max_wind_kt", "max_wind_p_hpa", "max_wind_z_m")
+            "sfc_wind_kt", "sfc_dir", "sfc_z_m", "wl150_kt", "wl150_dir", "wl150_z0_m", "wl150_n", "wl150_mean_kt",
+            "mbl_kt", "max_wind_kt", "max_wind_p_hpa", "max_wind_z_m")
     return {k: s.get(k) for k in keys}
 
 
@@ -1148,7 +1215,9 @@ def _hires_attach(drops: list, since: datetime, until: datetime, track_pts, stor
         drops.append({
             "t": s["t"], "lat": s["lat"], "lon": s["lon"],
             "splash_lat": s.get("splash_lat"), "splash_lon": s.get("splash_lon"),
-            "sfc_dir": s.get("sfc_dir"), "sfc_wind_kt": (round(s["wl150_kt"]) if s.get("wl150_kt") is not None else None),
+            # the WL150 group a TEMP DROP message would carry (dddff): its direction and speed
+            "sfc_dir": (s.get("wl150_dir") if s.get("wl150_kt") is not None else s.get("sfc_dir")),
+            "sfc_wind_kt": (round(s["wl150_kt"]) if s.get("wl150_kt") is not None else None),
             "mbl_dir": None, "mbl_wind_kt": (round(s["mbl_kt"]) if s.get("mbl_kt") is not None else None),
             "tail": s["tail"], "storm": None, "ob": (f"{s['ob']:02d}" if s.get("ob") is not None else None),
             "profile": None, "src": "bufr", "hires": _hires_summary(s),

@@ -3,18 +3,18 @@
 
 Recipe = MLBT realtime/sear_swath.compute_field, i.e. the live Recon-tab TDR swath: the case's own
 WCM-recentered earth-relative 500-m and 2-km winds -> realtime/sear_tdr_features -> the swath's SEAR
-Stage 2 (sear_swath.swath_model_path(), V2c since 2026-09-29) -> WL150 -> 10 m (interpolated sonde
+Stage 2 (sear_swath.swath_model_path(), V2d on the operational WL150 since 2026-12) -> WL150 -> 10 m (interpolated sonde
 factor), no estimate inside 0.5 local RMW, 80% band at the peak cell, and the ruling-56 peak term
 (sear_swath.peak_multiplier: up to +4.7% near the maximum of fields >= 113 kt with a 2-km RMW < 30 km). Environment = ERA5 850-200 hPa shear
 (0-500 km) from the TC-RADAR v4.0 case on the same mission nearest in time (the environment
 Stage 2 was trained on). Cases with no v4.0 match are skipped and listed in the index.
 
-NOTE: Stage 2 was trained on dropsondes collocated with these same analyses (all years <= 2024),
+NOTE: Stage 2 was trained on dropsondes collocated with these same analyses (all years <= 2025 since V2d, 2026-12),
 so these fields are IN-SAMPLE -- the explorer labels them that way.
 
 Output (one gzip JSON per case, in the /data response shape the explorer already renders):
-  tcradar4-sear/v3/{swath|merge}/{case_index}.json   {data: [[kt|null]], x, y, units, rmw_km, max_kt, max_band_kt, ...}
-  tcradar4-sear/v3/{swath|merge}/index.json          {cases: {idx: max_kt}, skipped: {...}, model, generated}
+  tcradar4-sear/v4/{swath|merge}/{case_index}.json   {data: [[kt|null]], x, y, units, rmw_km, max_kt, max_band_kt, ...}
+  tcradar4-sear/v4/{swath|merge}/index.json          {cases: {idx: max_kt}, skipped: {...}, model, generated}
 Uploaded to R2 (cdn.tcatlas.org) with the R2 creds from Secret Manager, like sear-rt-cron.sh.
 
 Usage:  python3 bin/build_tcradar_sear.py [--dtype swath|merge|both] [--limit N] [--no-upload] [--cases 1,2]
@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-MLBT = Path.home() / "github" / "MLBT"
+MLBT = Path(os.environ.get("MLBT_DIR", Path.home() / "github" / "MLBT"))   # a worktree for dry runs
 sys.path.insert(0, str(MLBT / "realtime"))
 sys.path.insert(0, str(MLBT / "external" / "SEAR" / "Scripts"))
 import joblib  # noqa: E402
@@ -50,7 +50,8 @@ REPO = Path(__file__).resolve().parents[1]
 L3 = Path.home() / "Data" / "TDR" / "Level3"
 FILES = {"swath": L3 / "tc_radar_v4.0_xy_rel_swath.nc", "merge": L3 / "tc_radar_v4.0_xy_rel_merge.nc"}
 META = {"swath": REPO / "tc_radar_metadata_v4.json", "merge": REPO / "tc_radar_metadata_merge_v4.json"}
-PREFIX = "tcradar4-sear/v3"    # TC-RADAR v4.0 case numbers; V2c + ruling 56 peak term. tcradar-sear/{v1,v2,v3} = v3m numbering
+PREFIX = "tcradar4-sear/v4"    # TC-RADAR v4.0 case numbers; Stage 2 on the operational WL150 (2026-12) + ruling 56 peak term.
+                               # v3 = V2c on the old 0-150 m mean; tcradar-sear/{v1,v2,v3} = v3m numbering
 OUT = Path(os.environ.get("TCRADAR_SEAR_OUT", Path.home() / "Data" / "tcradar_sear" / PREFIX.replace("/", "_")))   # one folder per R2 prefix (the local index.json is merged into)
 KT = 1.943844
 MAX_MATCH_H = 4.0          # v4.0 case on the same mission within this many hours supplies the ERA5 env
