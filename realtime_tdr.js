@@ -1056,9 +1056,12 @@
         bar.style.display = show ? '' : 'none';
         if (!show) return;
         var A = _hdobArchive, e = A.entry;
+        // the flights the selector lists (stubs out), so the bar and the buttons agree (2026-12-10)
+        var stubs = _hdobArchiveStubIds(), nf = (A.blob.aircraft || []).filter(function (a) {
+            return (a.track || []).length && !stubs[_hdobAcId(a)]; }).length;
         var ttl = document.getElementById('recon-hdob-replay-title');
         if (ttl) ttl.innerHTML = 'Archive replay: <b>' + (e.name || e.atcf) + '</b> ' + (e.atcf || '').slice(0, 4) + ' · ' +
-            _reconArchiveFmtSpan(e.first_t, e.last_t) + ' · ' + (e.n_flights || 0) + ' flight' + (e.n_flights === 1 ? '' : 's') +
+            _reconArchiveFmtSpan(e.first_t, e.last_t) + ' · ' + nf + ' flight' + (nf === 1 ? '' : 's') +
             ' · SEAR re-scored with the current model';
         var sl = document.getElementById('recon-hdob-replay-slider');
         if (sl) { sl.min = Math.floor(A.t0 / 60000); sl.max = Math.ceil(A.t1 / 60000); sl.value = Math.round(A.cur / 60000); }
