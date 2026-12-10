@@ -48,6 +48,7 @@ CAL = Path.home() / "Data" / "MLBT" / "sear_full" / "coarse_calibration_era5.csv
 OUT, OUT_D = Path.home() / "Data" / "sear_hist_v4", Path.home() / "Data" / "sear_hist_v4_detail"
 PREFIX, PREFIX_D = "sear-hist/v4", "sear-hist/v4/detail"
 KT = V2.KT
+CHAIN_LABEL = "v6.1/v11"   # every pass's chain label; bin/build_sear_hist_v6.py sets "v6.1/v13" (operational WL150, 2026-12)
 THIN_S = 10
 MODEL = ("SEAR historical record v4: every flight 1976-2025 and every vortex message 1989-2025 scored with the real-time "
          "chain, Stage 1 v6.1 / Stage 2 v11 (trained through 2024), with the training's ERA5 environment -- MLBT historical record")
@@ -199,7 +200,7 @@ def build(a):
             z = h.aircraft_height_km.to_numpy(float) * 1000
             cal = "1-min" if feed in CAL_FEEDS else None
             fd = {"key": key, "mission": mis, "tail": tail, "src": "flight", "feed": feed, "kind": FEED_KIND.get(feed, feed),
-                  "kshort": FEED_SHORT.get(feed, feed), "chain": "v6.1/v11", **({"cal": cal} if cal else {}),
+                  "kshort": FEED_SHORT.get(feed, feed), "chain": CHAIN_LABEL, **({"cal": cal} if cal else {}),
                   "env": mode(h.env_label.tolist()), "t0": t0, "t1": t1, "n": int(len(h)), "n_scored": int(np.isfinite(yok).sum()),
                   "fl_max_kt": int(round(ffs.max())) if len(ffs) else None,
                   "y_max_kt": int(round(np.nanmax(yok))) if np.isfinite(yok).any() else None,
@@ -207,7 +208,7 @@ def build(a):
                   "z_med_m": int(round(np.nanmedian(z))) if np.isfinite(z).any() else None}
             flights.append(fd)
             fl_files.append((key, {"atcf": atcf, "key": key, "mission": mis, "tail": tail, "src": "flight", "feed": feed,
-                                   "kind": fd["kind"], "chain": "v6.1/v11", **({"cal": cal} if cal else {}),
+                                   "kind": fd["kind"], "chain": CHAIN_LABEL, **({"cal": cal} if cal else {}),
                                    "obs": {"t": (h.observation_time_utc.astype("int64") // 10**9).tolist(),
                                            "lat": arr(h.aircraft_latitude, 3), "lon": arr(h.aircraft_longitude, 3),
                                            "fl": arr(ff, 0), "z": arr(z, 0), "p": arr(h.fl_pres_mb, 1),
@@ -243,7 +244,7 @@ def build(a):
                     cand = np.flatnonzero(m); k = cand[int(np.argmin(np.abs(T[cand] - tp)))]
                 row = g.iloc[k] if k is not None else None
                 cal = getattr(p, "cal", None) if isinstance(getattr(p, "cal", None), str) else None
-                passes.append({"t": iso(p.time), "src": "flight", "mission": str(p.mission), "tail": str(p.tail), "chain": "v6.1/v11",
+                passes.append({"t": iso(p.time), "src": "flight", "mission": str(p.mission), "tail": str(p.tail), "chain": CHAIN_LABEL,
                                "f": flight_of(tp, str(p.mission), str(p.tail)), **labels(p),
                                **({"era": "extrapolated"} if era == "extrapolated" else {}),
                                "lat": fnum(p.lat, 3) if getattr(p, "lat", None) is not None else (None if row is None else fnum(row.aircraft_latitude, 3)),
@@ -256,7 +257,7 @@ def build(a):
                                **({"gate": True} if str(p.exceeds_fl_max) == "True" else {})})
             else:
                 why = getattr(p, "count_why", None)
-                passes.append({"t": iso(p.time), "src": "fix-" + str(p.fix_source).lower(), "mission": None, "tail": None, "chain": "v6.1/v11",
+                passes.append({"t": iso(p.time), "src": "fix-" + str(p.fix_source).lower(), "mission": None, "tail": None, "chain": CHAIN_LABEL,
                                "f": flight_of(tp), **labels(p), **({"era": "extrapolated"} if era == "extrapolated" else {}),
                                "variant": getattr(p, "variant", None), "radius_src": getattr(p, "radius_source", None),
                                "lat": fnum(p.lat, 3), "lon": None, "r": None, "az": None,
@@ -293,7 +294,7 @@ def build(a):
         nm = names.get(atcf, {})
         feeds = sorted({f["feed"] for f in flights})
         out = {"atcf": atcf, "name": nm.get("name"), "year": nm.get("year") or year, "sid": nm.get("sid"), "basin": nm.get("basin"),
-               "schema": 2, "model": MODEL, "chain": CHAIN, "era": era, "chains": ["v6.1/v11"], "max_chain": "v6.1/v11",
+               "schema": 2, "model": MODEL, "chain": CHAIN, "era": era, "chains": [CHAIN_LABEL], "max_chain": CHAIN_LABEL,
                "max_kt": mx, "max_src": qm["src"], **maxlab, "max_at": at, "obs_max_kt": None, "pass_max_kt": qm["y_corr_kt"],
                "fl_max_kt": flmax, "fl_max_src": fl_src, "feeds": feeds, "flights": flights, "passes": passes,
                "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
@@ -309,7 +310,7 @@ def build(a):
         (OUT / f"{atcf}.json").write_text(raw); nb += len(raw)
         total += nb
         index["storms"][atcf] = {"name": nm.get("name"), "year": out["year"], "sid": nm.get("sid"), "basin": nm.get("basin"), "era": era,
-                                 "max_kt": mx, "max_src": qm["src"], **maxlab, "max_at": at, "max_chain": "v6.1/v11", "chains": ["v6.1/v11"],
+                                 "max_kt": mx, "max_src": qm["src"], **maxlab, "max_at": at, "max_chain": CHAIN_LABEL, "chains": [CHAIN_LABEL],
                                  "fl_max_kt": flmax, "fl_max_src": fl_src, "n_flights": len(flights), "n_passes": len(passes),
                                  "feeds": feeds,
                                  "t0": flights[0]["t0"] if flights else int(pd.Timestamp(passes[0]["t"]).timestamp())}
@@ -318,7 +319,7 @@ def build(a):
         ti = {t: i for i, t in enumerate(tails)}
         gs = g[np.isfinite(g.y) & ~g.gate] if len(g) else g
         det = {"atcf": atcf, "model": MODEL, "era": era, "n": int(len(gs)), "max_kt": mx, "max_src": qm["src"], **maxlab,
-               "obs_max_kt": None, "pass_max_kt": qm["y_corr_kt"], "max_chain": "v6.1/v11", "aircraft": tails,
+               "obs_max_kt": None, "pass_max_kt": qm["y_corr_kt"], "max_chain": CHAIN_LABEL, "aircraft": tails,
                "obs": {"t": (gs.observation_time_utc.astype("int64") // 10**9).tolist() if len(gs) else [],
                        "lat": gs.aircraft_latitude.astype(float).round(3).tolist() if len(gs) else [],
                        "lon": gs.aircraft_longitude.astype(float).round(3).tolist() if len(gs) else [],
@@ -332,7 +333,7 @@ def build(a):
                "generated": out["generated"]}
         (OUT_D / f"{atcf}.json").write_bytes(gzip.compress(json.dumps(det, separators=(",", ":"), allow_nan=False).encode(), 9))
         index_d["storms"][atcf] = {"max_kt": mx, "max_src": qm["src"], **maxlab, "era": era, "n": int(len(gs)), "n_passes": len(passes),
-                                   "max_chain": "v6.1/v11"}
+                                   "max_chain": CHAIN_LABEL}
         print(f"{atcf} {nm.get('name') or '':<10} {len(flights):3d} flights {len(g):7,d} obs {len(passes):4d} passes max {mx} kt "
               f"({qm['src']}, {qm.get('feed')}) {nb / 1024:7.0f} KB", flush=True)
     gen = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

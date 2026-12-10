@@ -8,7 +8,7 @@
  * the flight-level wind and SEAR's estimate along it, as a time series plus a
  * map or storm-relative plan view, with the pass maxima marked.
  *
- * Data: cdn.tcatlas.org/sear-hist/v5/ (bin/build_sear_hist_v5.py = the v4 record plus the separate 'likely strongest wind'), a storm file +
+ * Data: cdn.tcatlas.org/sear-hist/v6/ (bin/build_sear_hist_v6.py = the record on the operational WL150 plus the separate 'likely strongest wind'; v5 = the v4 record plus it), a storm file +
  * one file per flight. v4 (2026-12-02): every flight 1976-2025 and every vortex
  * message 1989-2025 on the real-time chain (Stage 1 v6.1 / Stage 2 v11) with the
  * training's ERA5 environment; each flight and pass names its feed (f.feed / p.feed,
@@ -18,7 +18,7 @@
  * carries nc + nc_why. A pass above its crossing's own flight-level maximum (the
  * real-time job's gate) never counts. v3 (index.chain.hdob) and v2 (index.chain.stage1)
  * still read (renderVersion follows index.chain). The Storm Detail recon section
- * reads the v1-schema twin at sear-hist/v4/detail/.
+ * reads the v1-schema twin at sear-hist/v6/detail/ (v4/detail before 2026-12-09).
  *
  * Standing rules carried into the UI: SFMR is a shape / sanity reference only
  * (never a target), best track is a comparison (never a target).
@@ -33,8 +33,8 @@
 
     var qs = new URLSearchParams(location.search);
     var LOCALHOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v5';
-    var LOCAL_ROOT = 'sear-hist/v5';
+    var CDN_ROOT = 'https://cdn.tcatlas.org/sear-hist/v6';   // v6 (2026-12-09): the record on the operational WL150 (Stage 2 v13); v5 = v4 + likely
+    var LOCAL_ROOT = 'sear-hist/v6';
     /* A dev server reads the local build (sear-hist/v4 -> ~/Data/sear_hist_v4)
        and falls back to the CDN when there is none. ?sear=<base> overrides,
        on a local host only: it picks where every rendered string comes from. */
@@ -272,7 +272,7 @@
             return 'Stage&nbsp;1&nbsp;' + esc((c && c.stage1) || d1) + ' / Stage&nbsp;2&nbsp;' + esc((c && c.stage2) || d2);
         };
         el.title = (v4
-            ? 'SEAR historical record v4: every flight (1976–2025) and every vortex message (1989–2025) scored with the ' +
+            ? 'SEAR historical record ' + (ch.record || 'v4') + ': every flight (1976–2025) and every vortex message (1989–2025) scored with the ' +
               'real-time chain (' + cs(ch.all, 'v6.1', 'v11') + ') and the training’s ERA5 environment. Each pass names its feed, ' +
               'centre and environment; values from 1-minute data are calibrated (*), and vortex-message values carry their range.' +
               '\nBuilt ' + built + ' from MLBT record files: Atlantic ' + d('al') + ', Pacific ' + d('ep') + '.'

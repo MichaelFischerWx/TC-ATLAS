@@ -13597,7 +13597,7 @@ var _gaFLTSOpen = false;
 
 // ── SEAR 10-m estimates (experimental) from MLBT's historical record ─────────
 // bin/build_sear_hist_v4.py publishes one file per storm at
-// cdn.tcatlas.org/sear-hist/v4/detail/<ATCF>.json: per-ob arrays t (epoch s), lat,
+// cdn.tcatlas.org/sear-hist/v6/detail/<ATCF>.json: per-ob arrays t (epoch s), lat,
 // lon, y (10-m kt, 10-s-peak scale, RMW-corrected), r, az. v4 (2026-12-02) = the
 // SEAR tab's record: every flight and vortex message on the real-time chain (Stage 1
 // v6.1 / Stage 2 v11) with the ERA5 environment; values from 1-minute data are
@@ -13606,7 +13606,7 @@ var _gaFLTSOpen = false;
 // and aircraft position (<= 8 km), so the same code serves 30-s HDOB missions
 // and NOAA's 1-s/10-s HRD files (no tail there).
 var _gaSear = null, _gaSearAtcf = null, _gaSearIndex = null, _gaSearIndexReq = null;
-var _GA_SEAR_CDN = 'https://cdn.tcatlas.org/sear-hist/v4/detail/';
+var _GA_SEAR_CDN = 'https://cdn.tcatlas.org/sear-hist/v6/detail/';   // v6 (2026-12-09): operational WL150, Stage 2 v13
 function _gaSearFetch() {
     var atcf = selectedStorm && selectedStorm.atcf_id ? String(selectedStorm.atcf_id).toUpperCase() : null;
     _gaSear = null; _gaSearAtcf = atcf;

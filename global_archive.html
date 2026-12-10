@@ -89,7 +89,7 @@
     <link rel="dns-prefetch" href="https://d.basemaps.cartocdn.com">
     <!-- Bottom-of-body bundles, discoverable from byte 0. Tokens MUST match
          the script tags below. -->
-    <link rel="preload" as="script" href="global_archive.js?v=20261202sear4">
+    <link rel="preload" as="script" href="global_archive.js?v=20261209wl1">
     <link rel="preload" as="script" href="assets/vendor/maplibre5/maplibre-gl.js?v=5.24.0">
 
     <link rel="stylesheet" href="tc_radar_styles.css?v=20261119dl1">
@@ -1683,7 +1683,8 @@
                             <li><b>Flight level to 500&nbsp;m.</b> A model trained on NOAA tail Doppler radar
                                 analyses (TC-RADAR) scales the flight-level wind down to 500&nbsp;m.</li>
                             <li><b>500&nbsp;m to the lowest 150&nbsp;m.</b> A second model, trained on GPS dropsondes,
-                                takes it to the mean wind of the lowest 150&nbsp;m.</li>
+                                takes it to the mean wind of the lowest 150&nbsp;m, defined as NHC defines it in its
+                                dropsonde messages (WL150).</li>
                             <li><b>To 10&nbsp;m.</b> A factor measured from the dropsondes&rsquo; lowest levels
                                 finishes the chain.</li>
                         </ol>
@@ -1700,7 +1701,27 @@
                             1998, computed the same way from ERA5 before). Each value says what it rests on: the aircraft
                             data (1-second data, the Air Force&rsquo;s 30-second HDOB messages, or older 10-second and
                             1-minute files rebuilt the same way), the center fix (vortex data message, F-deck fix, or
-                            the aircraft&rsquo;s own data), and the environment.</p>
+                            the aircraft&rsquo;s own data), and the environment. In December 2026 the second step was
+                            retrained on dropsondes through 2025 with NHC&rsquo;s lowest-150-m definition, and the whole
+                            record was re-scored with it, as the real-time product was.</p>
+                        <h4>How accurate it is at high winds</h4>
+                        <ul>
+                            <li><b>No consistent bias.</b> Judged on dropsondes it never learned from and grouped by
+                                SEAR&rsquo;s own value, the sondes average within a few knots of SEAR at hurricane force,
+                                sometimes above and sometimes below. The typical miss at 96&nbsp;kt and above is about
+                                9&ndash;10&nbsp;kt.</li>
+                            <li><b>Why it can look low.</b> Grouped by the sonde instead, SEAR always looks low on the
+                                strongest sondes, by 5&ndash;10&nbsp;kt or more. That comes from the grouping: picking the
+                                sondes that came in strongest also picks the ones that beat the typical value. Any
+                                estimate that isn&rsquo;t perfect shows the same pattern, so SEAR is not adjusted for it;
+                                adjusting would make its errors larger.</li>
+                            <li><b>Single storms.</b> One storm can be off by 10&nbsp;kt or more in either direction.
+                                Where several eyewall sondes disagree with SEAR the same way, go with the sondes.</li>
+                            <li><b>Storm maxima.</b> This is where SEAR really is low: passes rarely cross the strongest
+                                spot, so a storm&rsquo;s strongest SEAR value usually sits below its true peak. The separate
+                                likely strongest wind estimates what the passes probably missed. It builds on SEAR&rsquo;s
+                                own values, so where the sondes say SEAR is too high, it reads too high as well.</li>
+                        </ul>
                         <h4>Reading it</h4>
                         <ul>
                             <li><b>Pass maxima</b> are the strongest estimate on each eyewall pass. SEAR often peaks a
@@ -1843,7 +1864,7 @@
     <script defer src="pardig_total.js?v=20261203rt1"></script>
     <!-- Best-track loader: reads the packed IBTrACS chunks (a quarter of the bytes). -->
     <script defer src="tc_tracks.js?v=20261117tk1"></script>
-    <script defer src="global_archive.js?v=20261202sear4"></script>
+    <script defer src="global_archive.js?v=20261209wl1"></script>
     <!-- GHOST Reanalysis tab. Deferred like the rest so execution order holds
          (it reads allTracks/allStorms off global_archive.js), but it does no
          work until switchTab('reanalysis') calls activateGhostRAView(). -->
@@ -1851,6 +1872,6 @@
     <script defer src="coast_tiles.js?v=20261111c1"></script>
     <script defer src="global_archive_ghostra.js?v=20261111c1"></script>
     <!-- SEAR tab: boots on switchTab('sear'), like the GHOST tab. -->
-    <script defer src="global_archive_sear.js?v=20261202sear5"></script>
+    <script defer src="global_archive_sear.js?v=20261209wl1"></script>
 </body>
 </html>
