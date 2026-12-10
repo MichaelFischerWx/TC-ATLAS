@@ -34893,7 +34893,7 @@
                     (d.mbl_dir != null ? d.mbl_dir + '° / ' : '') + d.mbl_wind_kt + ' kt' : null) +
                 _rtReconRow('Environment', d.environment) +
                 _rtReconRow('Splash', _rtFmtLatLon(d.splash_lat, d.splash_lon)) +
-                (hr ? _rtReconRow('<span title="Mean wind of the lowest 150 m from the full-resolution (1-s) sounding">WL150 (hi-res)</span>',
+                (hr ? _rtReconRow('<span title="Operational WL150: depth-weighted mean wind over the lowest available 150 m of the full-resolution (1-s) sounding, as in the TEMP DROP message">WL150 (hi-res)</span>',
                         hr.wl150_kt != null ? Math.round(hr.wl150_kt) + ' kt' : null) +
                       _rtReconRow('Max in sounding', hr.max_wind_kt != null ? Math.round(hr.max_wind_kt) + ' kt' +
                         (hr.max_wind_p_hpa != null ? ' at ' + Math.round(hr.max_wind_p_hpa) + ' hPa' : '') : null) +

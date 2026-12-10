@@ -2719,6 +2719,8 @@
         var v = sp && (_hdobVerif || sp.verification);
         if (!v || !v.season_2026) { el.style.display = 'none'; el.innerHTML = ''; return; }
         var S = v.season_2026 || {}, H = v.holdout_2025 || {};
+        // 2026-12: Stage 2 retrained through 2025 on the operational WL150 -- no separate 2025 test; 2026 is held out
+        var hasH = !!v.holdout_2025;
         function cell(x, strong) {
             if (!x) return '<td>\u2014</td>';
             return '<td style="white-space:nowrap">' + (strong ? '<strong>' : '') + _hdobVerCell(x) + (strong ? '</strong>' : '') +
@@ -2730,27 +2732,37 @@
                         ['outer (r/RMW &gt; 1.5)', 'outer', 'outer'],
                         ['hurricane force\u2021', 'obs_ge_64kt', key === 'fl' ? 'fl_ge_100kt' : 'obs_ge_64kt']];
             return cuts.map(function (c, i) {
-                return '<tr' + (i === 0 ? ' class="me"' : '') + '><td>' + c[0] + '</td>' + cell(s_[c[1]], i === 0) + cell(h[c[2]], false) + '</tr>';
+                return '<tr' + (i === 0 ? ' class="me"' : '') + '><td>' + c[0] + '</td>' + cell(s_[c[1]], i === 0) + (hasH ? cell(h[c[2]], false) : '') + '</tr>';
             }).join('');
         }
         function table(cap, key) {
             return '<div class="exp-verif-t"><table><caption>' + cap + '</caption>' +
-                '<tr><th>cut</th><th>2026 season<br>bias / MAE / RMSE</th><th>2025 test<br>bias / MAE / RMSE</th></tr>' + rows(key) + '</table></div>';
+                '<tr><th>cut</th><th>2026 season<br>bias / MAE / RMSE</th>' + (hasH ? '<th>2025 test<br>bias / MAE / RMSE</th>' : '') + '</tr>' + rows(key) + '</table></div>';
         }
         var cm = S.common_sondes;
         el.innerHTML =
             '<div class="exp-verif-h">SEAR verification against dropsondes' +
             '<span class="exp-verif-src">10-m wind, m/s (bias / mean absolute error / root-mean-square error); the sonde&rsquo;s WL150 reduced to 10 m with the ' +
-            'same wind-dependent factor the products use; eye excluded. 2026 = this season in real time, all storms to date; 2025 test = storms held out ' +
-            'of training. Scores the FINAL estimates (every center and leg in hand) &mdash; preliminary values carry more error. ' +
+            'same wind-dependent factor the products use; eye excluded. 2026 = this season in real time, all storms to date' +
+            (hasH ? '; 2025 test = storms held out of training. ' : ', none of them in training (the models learned from sondes through 2025). ') +
+            'Scores the FINAL estimates (every center and leg in hand) &mdash; preliminary values carry more error. ' +
             'Updated ' + TCTime.utc(v.generated) + '.</span></div>' +
             table('TDR SEAR &mdash; tail-Doppler analysis at the sonde&rsquo;s splash point', 'tdr') +
             table('Flight-level SEAR &mdash; at the sonde&rsquo;s release point', 'fl') +
             '<div class="exp-verif-note">' + (cm && cm.n ? 'On the ' + cm.n + ' sondes both products score: TDR SEAR ' + _hdobVerCell(cm.tdr) +
             ' m/s, flight-level SEAR ' + _hdobVerCell(cm.fl) + ' m/s. ' : '') +
-            '\u2021 sonde 10-m wind &ge; 64 kt (33 m/s), except the flight-level 2025 test row: flight-level wind &ge; 100 kt (51 m/s). ' +
-            'The flight-level 2025 test comes from the model&rsquo;s training report, which keeps bias and MAE only (no RMSE). ' +
-            'Eyewalls whose surface wind exceeds the flight-level wind (e.g. Rachel 30 Sep) are where flight-level SEAR runs low; the eyewall-sonde flag marks them.</div>';
+            (hasH ? '\u2021 sonde 10-m wind &ge; 64 kt (33 m/s), except the flight-level 2025 test row: flight-level wind &ge; 100 kt (51 m/s). ' +
+                    'The flight-level 2025 test comes from the model&rsquo;s training report, which keeps bias and MAE only (no RMSE). '
+                  : '\u2021 sonde 10-m wind &ge; 64 kt (33 m/s). ') +
+            'Eyewalls whose surface wind exceeds the flight-level wind (e.g. Rachel 30 Sep) are where flight-level SEAR runs low; the eyewall-sonde flag marks them.</div>' +
+            // 2026-12-09: how to read the strong-wind rows (held-out test on sondes SEAR never learned from)
+            '<div class="exp-verif-note"><b>Strong winds.</b> Grouped by the sonde, as in the hurricane-force rows, SEAR always looks low on the ' +
+            'strongest sondes: picking the sondes that came in strongest also picks the ones that beat the typical value. Grouped by SEAR&rsquo;s own ' +
+            'value, on sondes it never learned from, it shows no consistent high or low bias at hurricane force; its typical miss at 96&nbsp;kt and ' +
+            'above is about 9&ndash;10&nbsp;kt. A single storm can be off by 10&nbsp;kt or more in either direction (Isaias 9 Oct: SEAR about 15&nbsp;kt ' +
+            'above most eyewall sondes near the peak). Where several eyewall sondes disagree with SEAR the same way, go with the sondes; the ' +
+            'eyewall-sonde flag marks only sondes above SEAR. A flight&rsquo;s strongest SEAR value usually sits below the storm&rsquo;s true peak, ' +
+            'because the passes rarely cross the strongest spot.</div>';
         el.style.display = '';
     }
 
