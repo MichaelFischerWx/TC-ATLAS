@@ -1003,7 +1003,8 @@
             var lo = 0, hi = n;
             while (lo < hi) { var mid = (lo + hi) >> 1; if (Date.parse(_hdobX(tr[mid].t)) <= cur) lo = mid + 1; else hi = mid; }
             if (!lo) return;
-            var a = Object.assign({}, ac, { track: tr.slice(0, lo), sortie_end: tr[lo - 1].t });
+            // archive_end = the flight's last ob in the whole archive: equal to sortie_end once it has landed
+            var a = Object.assign({}, ac, { track: tr.slice(0, lo), sortie_end: tr[lo - 1].t, archive_end: tr[n - 1].t });
             nobs += lo;
             out.aircraft.push(a);
         });
@@ -1106,6 +1107,10 @@
         if (A.playing) { clearInterval(A.timer); A.timer = null; A.playing = false; }
         A.cur = Math.min(A.t1, Date.parse(top.t) + 60000);
         _hdobPassSel = null;
+        // Show the flight that flew the peak: a flight picked earlier stayed on the chart, so Peak SEAR on
+        // Isaias drew the 8 Oct NOAA 49 (no wind at all) under a clock at the 9 Oct AF301 peak (2026-12-10).
+        var peakAc = _hdobArchivePassSortie(top, A.blob.aircraft);
+        if (peakAc) _hdobFlightSel = _hdobAcId(peakAc);
         _ga('recon_archive_peak', { id: A.entry.atcf });
         _hdobArchiveApply();
         var pl = _hdobPassList();
@@ -1167,6 +1172,10 @@
             Array.prototype.slice.call(sel.options).forEach(function (o) { if ((o.value || '').indexOf('archive:') === 0) sel.removeChild(o); });
         }
         if (silent) return;
+        // the archive's flight rows stayed up over a live storm with no recon yet (nothing re-renders it)
+        _hdobFlightSel = '';
+        var ftb = document.getElementById('recon-hdob-flighttoggle');
+        if (ftb) { ftb.innerHTML = ''; ftb.style.display = 'none'; }
         _hdobData = null; _hdobClearMapLayers(); _hdobFrozenAt = null; _hdobDropGibsFrozen();
         _hdobAutoSel = null;
         _hdobPopulateStorms();
@@ -2496,7 +2505,11 @@
         if (!aircraft || !aircraft.length) return [];
         if (_hdobFlightSel) {
             var pick = aircraft.filter(function (a) { return _hdobAcId(a) === _hdobFlightSel; });
-            return pick.length ? pick : aircraft;   // selection stale → fall back to all
+            if (pick.length) return pick;
+            // selection stale (or, in the archive, not yet airborne at the replay clock): fall back to the
+            // default -- one flight on the chart, every flight on the map
+            if (which === 'chart') return [_hdobDefaultAircraft(aircraft)];
+            return aircraft;
         }
         if (which === 'chart') return [_hdobDefaultAircraft(aircraft)];
         // Map, no selection: first (freshest) sortie per tail.
@@ -2570,14 +2583,159 @@
         });
     }
 
+    /** Archive replay: the flight a SEAR pass belongs to -- same tail, pass time inside the flight (+-45 min),
+     *  the nearest flight when two of one tail qualify. Works on the full archived flights and on slices. */
+    function _hdobArchivePassSortie(p, aircraft) {
+        var t = Date.parse(_hdobX(p.fix_t || p.t)), PAD = 45 * 60000, best = null, bestD = Infinity;
+        if (isNaN(t)) return null;
+        (aircraft || []).forEach(function (a) {
+            if (!_hdobTailEq(p.tail, a.tail)) return;
+            var tr = a.track || [];
+            var s = Date.parse(_hdobX(a.sortie_start || (tr.length ? tr[0].t : ''))),
+                e = Date.parse(_hdobX(a.archive_end || a.sortie_end || (tr.length ? tr[tr.length - 1].t : '')));
+            if (isNaN(s) || isNaN(e)) return;
+            var d = t < s ? s - t : (t > e ? t - e : 0);
+            if (d <= PAD && d < bestD) { bestD = d; best = a; }
+        });
+        return best;
+    }
+
+    /** Has this archived flight landed by the replay clock? (false outside the archive) */
+    function _hdobArchiveLanded(a) {
+        return !!(_hdobArchive && a && a.archive_end && a.archive_end === a.sortie_end);
+    }
+
+    /** Archive replay: flights not worth a button -- under 20 min of data (a flight cut at the archive's first
+     *  day: Isaias AF301 7 Oct 00:00-00:06) or never airborne (a P-3 streaming on the ramp: NOAA 43 8 Oct
+     *  00:19, 1006 mb). Judged once per storm on the full archived tracks. */
+    function _hdobArchiveStubIds() {
+        var A = _hdobArchive;
+        if (!A) return {};
+        if (A.stubs) return A.stubs;
+        var out = {};
+        (A.blob.aircraft || []).forEach(function (a) {
+            var tr = a.track || [];
+            var dur = tr.length ? Date.parse(_hdobX(tr[tr.length - 1].t)) - Date.parse(_hdobX(tr[0].t)) : NaN;
+            var air = tr.some(function (o) { return (o.fl_pres_mb != null && o.fl_pres_mb < 950) || (o.geo_alt_m != null && o.geo_alt_m > 500); });
+            if (!(dur >= 20 * 60000) || !air) out[_hdobAcId(a)] = 1;
+        });
+        A.stubs = out;
+        return out;
+    }
+
+    /** Archive replay flight selector (2026-12-10, Michael: hard to see which flight had the strongest winds).
+     *  The live order (newest landing first) under takeoff-time labels read as shuffled, tails with one flight
+     *  had no time at all, and flights after the replay clock were not listed. Here: every archived flight, one
+     *  row per UTC day in takeoff order, each with its takeoff time and its strongest SEAR pass (pink), the
+     *  storm's strongest flight outlined. Picking a flight moves the replay clock to its landing (the whole
+     *  flight on the chart, the satellite at its time) and the pass stepper to its strongest pass. */
+    function _hdobBuildArchiveFlightToggle(box) {
+        var A = _hdobArchive, stubs = _hdobArchiveStubIds();
+        function start(a) { return a.sortie_start || ((a.track || [])[0] || {}).t || ''; }
+        function end(a) { var tr = a.track || []; return tr.length ? tr[tr.length - 1].t : (a.sortie_end || ''); }
+        var list = (A.blob.aircraft || []).filter(function (a) { return (a.track || []).length && (!stubs[_hdobAcId(a)] || _hdobAcId(a) === _hdobFlightSel); })
+            .sort(function (a, b) { return Date.parse(_hdobX(start(a))) - Date.parse(_hdobX(start(b))); });
+        var mx = {}, peakId = null, peakKt = -Infinity;
+        ((A.sear && A.sear.passes) || []).forEach(function (p) {
+            var y = (p.y_corr_kt != null) ? p.y_corr_kt : p.y_kt;
+            if (y == null) return;
+            var a = _hdobArchivePassSortie(p, list);
+            if (!a) return;
+            var id = _hdobAcId(a), m = mx[id] || (mx[id] = { kt: -Infinity, p: null, n: 0 });
+            m.n++;
+            if (y > m.kt) { m.kt = y; m.p = p; }
+            if (y > peakKt) { peakKt = y; peakId = id; }
+        });
+        box.innerHTML = '';
+        function row(lbl) {
+            var r = document.createElement('div'), s = document.createElement('span');
+            r.className = 'recon-hdob-flightday';
+            s.className = 'recon-hdob-flightlabel';
+            s.textContent = lbl;
+            r.appendChild(s);
+            box.appendChild(r);
+            return r;
+        }
+        function pick(a) {
+            return function () {
+                var id = a ? _hdobAcId(a) : '', m = a ? mx[id] : null;
+                _hdobFlightSel = id;
+                _hdobPassSel = null;
+                _ga('recon_hdob_flight', { sel: id || 'all', archive: 1 });
+                if (a) {
+                    if (A.playing) { clearInterval(A.timer); A.timer = null; A.playing = false; }
+                    A.cur = Math.max(A.t0, Math.min(A.t1, Date.parse(_hdobX(end(a)))));
+                }
+                _hdobArchiveApply();   // re-slices at the new clock and re-renders (this selector included)
+                if (!a) return;
+                if (m) {
+                    var pl = _hdobPassList();
+                    for (var i = 0; i < pl.length; i++) { if (pl[i].pass === m.p) { _hdobPassSel = i; break; } }
+                    if (_hdobPassSel != null) _hdobRender();
+                }
+                if (!_hdobMap) return;
+                try {
+                    var c = m ? [m.p.clat != null ? m.p.clat : m.p.lat, m.p.clon != null ? m.p.clon : m.p.lon] : null;
+                    if (c && c[0] != null && c[1] != null) _hdobMap.panTo(c);
+                    else {
+                        var pts = (a.track || []).filter(function (o) { return o.lat != null && o.lon != null; })
+                            .map(function (o) { return [o.lat, o.lon]; });
+                        if (pts.length) _hdobMap.fitBounds(L.latLngBounds(pts), { animate: false });
+                    }
+                } catch (e) {}
+            };
+        }
+        var head = row('Flight');
+        var all = document.createElement('button');
+        all.textContent = 'All';
+        all.className = _hdobFlightSel ? '' : 'on';
+        all.title = 'Keeps the replay clock: the map shows the latest flight of each aircraft, the chart the strongest flight in the air';
+        all.onclick = pick(null);
+        head.appendChild(all);
+        var hint = document.createElement('span');
+        hint.className = 'recon-hdob-flighthint';
+        hint.innerHTML = 'takeoff (UTC) \u00b7 <span class="fmax">strongest SEAR</span> of each flight' +
+            (peakId ? ' \u00b7 outlined: the strongest' : '');
+        head.appendChild(hint);
+        var day = null, r = null;
+        list.forEach(function (a) {
+            var id = _hdobAcId(a), s = start(a), m = mx[id];
+            var d = TCTime.utc(s, { time: false });
+            if (d !== day) { day = d; r = row(d); }
+            var fl = null, flT = null, tr = a.track || [];
+            for (var i = 0; i < tr.length; i++) {
+                var v = (tr[i].peak_fl_kt != null) ? tr[i].peak_fl_kt : tr[i].wspd_kt;
+                if (v != null && (fl == null || v > fl)) { fl = v; flT = tr[i].t; }
+            }
+            var b = document.createElement('button');
+            b.className = ((_hdobFlightSel === id) ? 'on' : '') + (id === peakId ? ' is-peak' : '');
+            b.appendChild(document.createTextNode(_hdobTailDisplay(a.tail) + ' ' + TCTime.utc(s, { date: false, zone: false })));
+            if (m) {
+                var sv = document.createElement('span');
+                sv.className = 'fmax';
+                sv.textContent = Math.round(m.kt) + ' kt';
+                b.appendChild(sv);
+            }
+            b.title = _hdobTailDisplay(a.tail) + ': ' + TCTime.utc(s) + ' to ' + TCTime.utc(end(a)) + '\n' +
+                (fl != null ? 'Strongest flight-level wind: ' + Math.round(fl) + ' kt at ' + TCTime.utc(flT) : 'No flight-level wind reported') + '\n' +
+                (m ? 'Strongest SEAR: ' + Math.round(m.kt) + ' kt at ' + TCTime.utc(m.p.t) + ', from ' + m.n + ' center pass' + (m.n === 1 ? '' : 'es')
+                   : 'No center passes scored by SEAR') +
+                (id === peakId ? '\nThe strongest SEAR of the storm' : '') +
+                '\nClick: replay clock to its landing, satellite and pass stepper to its strongest pass';
+            b.onclick = pick(a);
+            r.appendChild(b);
+        });
+    }
+
     /** Segmented flight selector: [All] [tail · src] … Controls chart + map.
      *  Hidden when only one aircraft is present (nothing to choose). */
     function _hdobBuildFlightToggle() {
         var box = document.getElementById('recon-hdob-flighttoggle');
         if (!box) return;
-        var aircraft = (_hdobData && _hdobData.aircraft) || [];
+        var aircraft = (_hdobArchive ? _hdobArchive.blob.aircraft : (_hdobData && _hdobData.aircraft)) || [];
         if (aircraft.length < 2) { box.innerHTML = ''; box.style.display = 'none'; return; }
         box.style.display = '';
+        if (_hdobArchive) { _hdobBuildArchiveFlightToggle(box); return; }
         box.innerHTML = '<span class="recon-hdob-flightlabel">Flight</span>';
         var opts = [{ id: '', label: 'All' }].concat(aircraft.map(function (a) {
             return { id: _hdobAcId(a), label: _hdobAcLabel(a) };
@@ -2781,8 +2939,20 @@
         if (sf) out.push({ text: _hdobSondeFlagText(sf), sonde: sf.top, cls: 'warn' });
         var scoped = _hdobSearPassesInScope(sp.passes);
         if (!scoped.length) {
-            var older = sp.passes[sp.passes.length - 1];
-            out.push({ text: 'No scored crossings yet for this flight' + (older ? ' (previous flight: ' + TCTime.utc(older.t) +
+            // "previous flight" = the newest pass before the flights on display took off: picking an older flight
+            // in the archive (Isaias NOAA 49, 8 Oct) named the next day's AF301 peak as its previous flight.
+            var shownAc = _hdobScopedSorties('map'), firstMs = Infinity, older = null, olderMs = -Infinity;
+            shownAc.forEach(function (a) {
+                var s0 = Date.parse(_hdobX(a.sortie_start || ((a.track || [])[0] || {}).t || ''));
+                if (s0 < firstMs) firstMs = s0;
+            });
+            sp.passes.forEach(function (p) {
+                var tp = Date.parse(p.t);
+                if (!isNaN(tp) && tp > olderMs && (!isFinite(firstMs) || tp < firstMs)) { older = p; olderMs = tp; }
+            });
+            var landed = shownAc.length && shownAc.every(_hdobArchiveLanded);
+            out.push({ text: (landed ? 'No scored crossings on this flight' : 'No scored crossings yet for this flight') +
+                             (older ? ' (previous flight: ' + TCTime.utc(older.t) +
                              ' ' + _hdobTailDisplay(older.tail) + ' ' + _hdobSearHeadline(older) + ')' : '') + '.' });
             return out;
         }
@@ -3023,7 +3193,8 @@
                 '. Click to show it on the map. Verification against dropsondes: table below the map. Not an official product.');
         }
         var html = tile('Max FL wind', best.fl, 'kt') +
-                   (_hdobCenterFixTile(aircraft) || tile('Min extrap SLP', best.slp, 'mb', 'is-accent', ' \u00b7 no VDM yet')) +
+                   (_hdobCenterFixTile(aircraft) || tile('Min extrap SLP', best.slp, 'mb', 'is-accent',
+                        aircraft.length && aircraft.every(_hdobArchiveLanded) ? ' \u00b7 no VDM on this flight' : ' \u00b7 no VDM yet')) +
                    tile('Max SFMR', best.sfmr, 'kt') + tdrHtml +
                    tile(prelimTile ? 'PRELIMINARY FL SEAR 10-m (exp)' : (tdr ? 'Max FL SEAR 10-m (exp)' : 'Max SEAR 10-m (exp)'), searTile,
                         searTile && searTile.valText === 'pending' ? '' : 'kt',
@@ -3552,6 +3723,8 @@
         if (_hdobVarVis.vdm && vdms.length) {
             var vx = [], vy = [], vt = [];
             vdms.forEach(function (v) {
+                // a picked flight's chart shows its own fixes only (the 8 Oct NOAA 49 drew AF305's and NOAA 43's)
+                if (_hdobFlightSel && !_hdobInPickedFlight(v.aircraft, v.t)) return;
                 if (v.min_slp_hpa != null && v.t && _inWin(Date.parse(_hdobX(v.t)))) {
                     vx.push(_hdobX(v.t)); vy.push(v.min_slp_hpa);
                     vt.push('VDM ' + (v.aircraft || '') + (v.ob_number != null ? ' OB ' + v.ob_number : '') +
@@ -3573,8 +3746,14 @@
         // when there are no flight-level traces yet (e.g. sondes-only early in a
         // mission) yet also never spans an earlier sortie's fixes.
         var _allMs = _hasObs ? [_obsLo, _obsHi] : [];   // min/max of the obs, exactly
-        (_hdobData.vdms || []).forEach(function (v) { var t = Date.parse(_hdobX(v.t)); if (_inWin(t)) _allMs.push(t); });
-        (_hdobData.dropsondes || []).forEach(function (d) { var t = Date.parse(_hdobX(d.t)); if (_inWin(t)) _allMs.push(t); });
+        (_hdobData.vdms || []).forEach(function (v) {
+            if (_hdobFlightSel && !_hdobInPickedFlight(v.aircraft, v.t)) return;
+            var t = Date.parse(_hdobX(v.t)); if (_inWin(t)) _allMs.push(t);
+        });
+        (_hdobData.dropsondes || []).forEach(function (d) {
+            if (_hdobFlightSel && !_hdobInPickedFlight(d.tail, d.t)) return;
+            var t = Date.parse(_hdobX(d.t)); if (_inWin(t)) _allMs.push(t);
+        });
         var _xrange;
         if (_allMs.length) {
             var _mn = Math.min.apply(null, _allMs), _mx = Math.max.apply(null, _allMs);
@@ -3605,6 +3784,16 @@
             yaxis4: { title: { text: 'Alt (km)', font: { size: 11, color: '#94a3b8' } }, overlaying: 'y2', side: 'right', showgrid: false, tickfont: { size: 10, color: '#94a3b8' }, zeroline: false },
             yaxis3: { title: { text: 'Temp (°C)', font: { size: 11, color: fg } }, domain: [0, 0.24], gridcolor: grid, tickfont: { size: 10, color: fg }, zeroline: false }
         };
+        // A flight with no wind at all (the G-IV's HDOBs on Isaias 8 Oct carry winds as missing) drew an empty
+        // -1..4 kt axis: give the panel a real scale and say why it is empty.
+        var _anyWind = aircraft.some(function (ac) {
+            return (ac.track || []).some(function (o) { return o.peak_fl_kt != null || o.wspd_kt != null || o.sfmr_kt != null; });
+        });
+        if (_hasObs && !_anyWind) {
+            layout.yaxis.range = [0, 100];
+            layout.annotations = [{ xref: 'paper', yref: 'paper', x: 0.5, y: 0.8, showarrow: false,
+                text: 'No flight-level wind reported on this flight', font: { size: 11, color: fg } }];
+        }
         _rtReact(el, traces, layout, { responsive: true, displayModeBar: false }).then(function () {
             if (!_hdobChartBound) { try { el.on('plotly_click', _hdobOnChartClick); _hdobChartBound = true; } catch (e) {} }
         });

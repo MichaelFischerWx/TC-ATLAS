@@ -686,6 +686,13 @@
     font-family: inherit; cursor: pointer; transition: all 0.12s;
 }
 .recon-hdob-flighttoggle button.on { color: var(--sel-ink); border-color: transparent; background: var(--sel-fill); }
+/* Archive replay (2026-12-10): one row per UTC day, each flight with its strongest SEAR; the strongest flight outlined */
+.recon-hdob-flightday { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; flex-basis: 100%; }
+.recon-hdob-flightday .recon-hdob-flightlabel { min-width: 44px; }
+.recon-hdob-flighthint { font-size: 11px; color: var(--slate); margin-left: 4px; }
+.recon-hdob-flighttoggle .fmax { color: #ec4899; margin-left: 5px; }
+.recon-hdob-flighttoggle button.on .fmax { color: inherit; }
+.recon-hdob-flighttoggle button.is-peak { border-color: #ec4899; }
 .recon-hdob-satgroup { margin-left: auto; display: inline-flex; gap: 3px; align-items: center; }
 /* Per-symbol show/hide pills (barbs, sondes, VDM fixes, SEAR passes, aircraft). */
 .recon-hdob-layers { display: inline-flex; gap: 3px; align-items: center; flex-wrap: wrap; }
