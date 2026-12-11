@@ -2920,7 +2920,9 @@
         ctx.scale(sc, sc);
         ctx.fillStyle = bg; ctx.fillRect(0, 0, CW, CH);
         cardText(ctx, name + ' — ' + mName, X0, 40, 24, fg, 700);
-        cardText(ctx, 'Real-time intensity estimate from geostationary infrared imagery · image ' +
+        var imF = S.frameByTime[tImg] || f, im = frameImager(imF, j);
+        cardText(ctx, 'Real-time intensity estimate from ' + (im ? im.sat : 'geostationary') + ' infrared imagery' +
+            (im && im.vza != null ? ' (viewed ' + Math.round(im.vza) + '\u00b0 from vertical)' : '') + ' · image ' +
             tImg.slice(0, 16).replace('T', ' ') + ' UTC' + (atLatest ? ' (latest)' : ''), X0, 66, 14, fg2, 400);
         var stamp = tImg.slice(0, 16).replace(/[:T-]/g, '');
         var fname = 'TC-ATLAS_' + mName.replace(/\s+/g, '-') + '_summary_' + _storm + '_' + stamp + '.png';
@@ -3568,11 +3570,13 @@
         fetchJson(stripPath(atcf, 'meta.json') + runTag(arch)).then(function (meta) {
             if (_storm !== atcf || !meta || !meta.times || !meta.times.length)
                 return;
-            var fbt = {}, ctrBy = {};
+            var fbt = {}, ctrBy = {}, imgBy = {};
             (j.frames || []).forEach(function (f) {
                 fbt[f.t] = f;
                 var how = centerHow(f, j);
                 if (how) ctrBy[f.t] = centerLabel(how, j);
+                var im = imagerLabel(frameImager(f, j));
+                if (im) imgBy[f.t] = im;
             });
             var t0 = (j.frames || []).length ? j.frames[0].t : meta.times[0];
             var t1 = (j.frames || []).length
@@ -3593,7 +3597,7 @@
             }
             _strip = { atcf: atcf, meta: meta, lut: lut, sheets: {},
                        ready: {}, bad: {},
-                       i0: i0, i1: i1, idx: i1, frameByTime: fbt, ctrBy: ctrBy,
+                       i0: i0, i1: i1, idx: i1, frameByTime: fbt, ctrBy: ctrBy, imgBy: imgBy,
                        tiltBy: {}, rmwBy: {},
                        tdrObs: (j.tdr_tilt || []).map(function (o) {
                            return { ms: new Date(o.t).getTime(),
@@ -3717,6 +3721,33 @@
         var last = j && j.last_nhc_analysis;
         return (!last || f.t <= last) ? 'track' : 'past';
     }
+    /* Which satellite imaged a frame, and how steeply (PI 2026-12-11: say on the site what satellite the estimate comes
+       from). The producer's route: a payload ir_satellite of Meteosat-9 covers the whole record (North Indian Ocean and
+       listed Southern storms, ghost_rt.met9_route); otherwise each frame goes by its longitude, as
+       satellite_ir.select_goes_sat routes it -- GOES-East from 105W to 10E (GOES-16 before 2025-04-04 15Z, GOES-19
+       after), GOES-18 from 175W to 105W, Himawari-9 elsewhere. A per-frame f.ir_satellite, if a producer ever stamps
+       one, wins. Angle = satellite zenith angle at the frame center (spherical Earth, enough for a label). */
+    var IMAGER_SUBLON = {'GOES-16': -75.2, 'GOES-19': -75.2, 'GOES-18': -137.2, 'Himawari-9': 140.7, 'Meteosat-9': 45.5};
+    function frameImager(f, j) {
+        if (!f || f.center_lat == null || f.center_lon == null) return null;
+        if (j && j.ir_source && j.ir_source !== 'goes') return null;     // MergIR payloads: a merged product, no one imager
+        var lon = ((f.center_lon + 180) % 360 + 360) % 360 - 180;
+        var sat = f.ir_satellite || (j && j.ir_satellite === 'Meteosat-9' ? 'Meteosat-9' : null);
+        if (!sat) {
+            sat = (lon >= -105 && lon <= 10) ? ((f.t || '') < '2025-04-04T15:00' ? 'GOES-16' : 'GOES-19')
+                : (lon >= -175 && lon < -105) ? 'GOES-18' : 'Himawari-9';
+        }
+        var s0 = IMAGER_SUBLON[sat];
+        if (s0 == null) return { sat: sat, vza: null };
+        var R = 6378.137, H = 35786 + R, rad = Math.PI / 180;
+        var cb = Math.cos(f.center_lat * rad) * Math.cos((lon - s0) * rad);
+        var d = Math.sqrt(R * R + H * H - 2 * R * H * cb);
+        return { sat: sat, vza: Math.asin(H * Math.sqrt(Math.max(0, 1 - cb * cb)) / d) / rad };
+    }
+    function imagerLabel(im) {
+        if (!im) return null;
+        return im.sat + (im.vza != null ? ', viewed ' + Math.round(im.vza) + '\u00b0 from vertical' : '');
+    }
     function centerLabel(how, j) {
         if (!how) return null;
         return how === 'track' ? ((j && j.agency) || 'NHC') + ' track' : (CTR_LABEL[how] || how);
@@ -3734,6 +3765,7 @@
         var f = _strip && _strip.frameByTime[t];
         if (!f) return '';
         var c = withCenter && _strip.ctrBy && _strip.ctrBy[t] ? ' · center: ' + _strip.ctrBy[t] : '';
+        if (withCenter && _strip.imgBy && _strip.imgBy[t]) c += ' · ' + _strip.imgBy[t];
         if (M.panels.tilt) {
             return ((f.in_scope && f.tilt_mag_km != null)
                 ? ' · tilt ' + Math.round(f.tilt_mag_km) + ' km'
