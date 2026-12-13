@@ -1401,7 +1401,7 @@ window._arch3DOrbitGif = function () {
     var nameLabel = (selectedStorm.name || 'UNNAMED');
     var catLabel = getIntensityCategory(selectedStorm.peak_wind_kt);
     var catColor = getIntensityColor(selectedStorm.peak_wind_kt);
-    var subtitle = selectedStorm.year + ' · ' + (BASIN_NAMES[selectedStorm.basin] || selectedStorm.basin) +
+    var subtitle = seasonLabel(selectedStorm) + ' · ' + (BASIN_NAMES[selectedStorm.basin] || selectedStorm.basin) +
         ' · Peak ' + (selectedStorm.peak_wind_kt || '?') + ' kt · ' +
         (selectedStorm.min_pres_hpa || '?') + ' hPa · ACE ' + (selectedStorm.ace || 0).toFixed(1);
     var frameMeta = irMeta && irMeta.frames ? irMeta.frames[irFrameIdx] : null;
@@ -1729,6 +1729,19 @@ var BASIN_COLORS = {
 };
 
 // ── Saffir-Simpson helpers ───────────────────────────────────
+// A storm's season as a reader expects to see it. IBTrACS numbers a
+// Southern Hemisphere season by the year it ends in (July 2026 - June 2027
+// is "2027"), so a cyclone from October 2026 was listed under 2027, a year
+// that had not started. South Indian and South Pacific storms read
+// "2026–27"; everything else keeps its calendar year. Filters and
+// sorting still use the IBTrACS season number.
+function seasonLabel(s) {
+    var y = s && s.year;
+    if (!y) return '';
+    if (s.basin === 'SI' || s.basin === 'SP') return (y - 1) + '\u2013' + ('0' + (y % 100)).slice(-2);
+    return String(y);
+}
+
 var SS_COLORS = {
     TD: '#60a5fa', TS: '#34d399', C1: '#fbbf24',
     C2: '#fb923c', C3: '#f87171', C4: '#ef4444', C5: '#dc2626',
@@ -2142,7 +2155,10 @@ function loadData() {
             // Update header stats
             var meta = data.metadata || {};
             document.getElementById('stat-storms').textContent = (meta.total_storms || allStorms.length).toLocaleString();
-            document.getElementById('stat-years').textContent = meta.year_range ? meta.year_range[0] + '–' + meta.year_range[1] : '';
+            // The newest season can be next year's (a Southern Hemisphere season is
+            // numbered by the year it ends in); the range stops at the current year.
+            document.getElementById('stat-years').textContent = meta.year_range
+                ? meta.year_range[0] + '–' + Math.min(meta.year_range[1], new Date().getUTCFullYear()) : '';
             document.getElementById('stat-basins').textContent = Object.keys(meta.basin_counts || BASIN_NAMES).length;
             document.getElementById('total-count').textContent = allStorms.length.toLocaleString();
             document.getElementById('filtered-count').textContent = allStorms.length.toLocaleString();
@@ -2363,7 +2379,7 @@ function renderMarkers(storms) {
             '<div style="min-width:180px;">' +
             '<div style="font-weight:600;font-size:14px;margin-bottom:4px;">' + (s.name || 'UNNAMED') +
             ' <span class="intensity-badge" style="background:' + color + ';font-size:10px;padding:1px 6px;">' + cat + '</span></div>' +
-            '<div style="font-size:12px;color:var(--slate);margin-bottom:6px;">' + s.year + ' &middot; ' + (BASIN_NAMES[s.basin] || s.basin) + '</div>' +
+            '<div style="font-size:12px;color:var(--slate);margin-bottom:6px;">' + seasonLabel(s) + ' &middot; ' + (BASIN_NAMES[s.basin] || s.basin) + '</div>' +
             '<div style="font-size:12px;"><b>Peak:</b> ' + (s.peak_wind_kt || '?') + ' kt &middot; ' + (s.min_pres_hpa || '?') + ' hPa</div>' +
             '<div style="font-size:12px;"><b>ACE:</b> ' + (s.ace || 0).toFixed(1) + '</div>' +
             '<div style="margin-top:8px;text-align:center;">' +
@@ -2450,7 +2466,7 @@ function renderTracks(storms) {
                     renderer: trackCanvasRenderer,
                     radius: 3, color: '#fff', weight: 1,
                     fillColor: '#60a5fa', fillOpacity: 0.9, opacity: 0.8
-                }).bindTooltip((s.name || 'UNNAMED') + ' ' + s.year + ' genesis · '
+                }).bindTooltip((s.name || 'UNNAMED') + ' ' + seasonLabel(s) + ' genesis · '
                         + _fmtLL(gen.la, gen.lo), { className: 'ga-tooltip' })
                  .on('click', function () { selectStorm(s); })
                  .addTo(trackViewLayer);
@@ -2468,7 +2484,7 @@ function renderTracks(storms) {
                     renderer: trackCanvasRenderer,
                     radius: 4, color: '#fff', weight: 1.5,
                     fillColor: getIntensityColor(lmiW), fillOpacity: 0.9, opacity: 0.9
-                }).bindTooltip((s.name || 'UNNAMED') + ' ' + s.year + ' LMI: ' + lmiW + ' kt · '
+                }).bindTooltip((s.name || 'UNNAMED') + ' ' + seasonLabel(s) + ' LMI: ' + lmiW + ' kt · '
                         + _fmtLL(lmiPt.la, lmiPt.lo), { className: 'ga-tooltip' })
                  .on('click', function () { selectStorm(s); })
                  .addTo(trackViewLayer);
@@ -2497,7 +2513,7 @@ function _addTrackPolyline(coords, isTC, segColor, storm) {
     var line = L.polyline(coords, opts);
     var cat = getIntensityCategory(storm.peak_wind_kt);
     line.bindTooltip(
-        (storm.name || 'UNNAMED') + ' (' + storm.year + ') ' + cat + ' · ' +
+        (storm.name || 'UNNAMED') + ' (' + seasonLabel(storm) + ') ' + cat + ' · ' +
         (storm.peak_wind_kt || '?') + ' kt · ACE ' + (storm.ace || 0).toFixed(1),
         { sticky: true, className: 'ga-tooltip' }
     );
@@ -3062,7 +3078,7 @@ function _sbRowHTML(s, i, sortBy) {
         '" role="option" aria-selected="' + (s.sid === _sbSelSid) + '" data-i="' + i + '" style="top:' + (i * SB_ROW_H) + 'px">' +
         '<span class="sb-cat" style="--c:' + c.c + '" title="Peak: ' + getIntensityCategory(s.peak_wind_kt) + '">' + c.k + '</span>' +
         '<span class="sb-row-main"><span class="sb-row-name">' + _escXml(_titleName(s.name)) + '</span>' +
-        '<span class="sb-row-meta">' + s.year + ' · ' + s.basin + (dates ? ' · ' + dates : '') + '</span></span>' +
+        '<span class="sb-row-meta">' + seasonLabel(s) + ' · ' + s.basin + (dates ? ' · ' + dates : '') + '</span></span>' +
         _sbSpark(s.sid) +
         '<span class="sb-row-val"><b>' + m[0] + '</b><span>' + m[1] + '</span></span>' +
         '</div>';
@@ -3396,7 +3412,7 @@ function renderStormDetail(storm) {
         (storm.name || 'UNNAMED') +
         ' <span class="intensity-badge" style="background:' + color + '">' + cat + '</span>';
     document.getElementById('detail-subtitle').textContent =
-        storm.year + ' · ' + (BASIN_NAMES[storm.basin] || storm.basin) +
+        seasonLabel(storm) + ' · ' + (BASIN_NAMES[storm.basin] || storm.basin) +
         ' · Peak ' + (storm.peak_wind_kt || '?') + ' kt · ' + (storm.min_pres_hpa || '?') + ' hPa' +
         ' · ACE ' + (storm.ace || 0).toFixed(1);
 
@@ -4547,7 +4563,7 @@ function _renderCompareSearchResults(container, storms) {
         html += '<div class="' + rowClass + '" data-sid="' + s.sid + '" ' +
             (isAdded || atMax ? '' : 'onclick="addCompareFromSearch(\'' + s.sid + '\')"') + '>' +
             '<span class="compare-result-name">' + (s.name || 'UNNAMED') + '</span>' +
-            '<span class="compare-result-meta">' + s.year + '</span>' +
+            '<span class="compare-result-meta">' + seasonLabel(s) + '</span>' +
             '<span class="compare-result-meta basin-badge-sm">' + (s.basin || '?') + '</span>' +
             '<span class="compare-result-meta">' + (s.peak_wind_kt || '-') + ' kt' +
                 (cat ? ' <span class="cat-label-sm">' + cat + '</span>' : '') + '</span>' +
@@ -4594,7 +4610,7 @@ function addToCompare(storm) {
         return;
     }
     compareStorms.push(storm);
-    showToast(storm.name + ' (' + storm.year + ') added to comparison');
+    showToast(storm.name + ' (' + seasonLabel(storm) + ') added to comparison');
     renderCompareView();
     updateHashSilently();
     // Refresh search results to update "Added" badges
@@ -4647,7 +4663,7 @@ function renderCompareView() {
         var c = COMPARE_COLORS[i % COMPARE_COLORS.length];
         return '<span class="compare-chip">' +
             '<span class="compare-chip-dot" style="background:' + c + '"></span>' +
-            s.name + ' ' + s.year +
+            s.name + ' ' + seasonLabel(s) +
             '<span class="compare-chip-remove" onclick="removeFromCompare(\'' + s.sid + '\')">&times;</span>' +
             '</span>';
     }).join('');
@@ -4747,10 +4763,10 @@ function renderCompareTimeline() {
         traces.push({
             x: times, y: winds,
             type: 'scatter', mode: 'lines+markers',
-            name: storm.name + ' ' + storm.year + ' (wind)',
+            name: storm.name + ' ' + seasonLabel(storm) + ' (wind)',
             line: { color: color, width: 2.5 },
             marker: { color: color, size: 5 },
-            hovertemplate: '<b>' + storm.name + ' ' + storm.year + '</b><br>' +
+            hovertemplate: '<b>' + storm.name + ' ' + seasonLabel(storm) + '</b><br>' +
                 (compareAlign === 'absolute' ? '%{x|' + TCTime.plotly.utcYear + '}' : '%{x}') + '<br>Wind: %{y} kt<extra></extra>',
             yaxis: 'y'
         });
@@ -4760,9 +4776,9 @@ function renderCompareTimeline() {
             traces.push({
                 x: times, y: pres,
                 type: 'scatter', mode: 'lines',
-                name: storm.name + ' ' + storm.year + ' (pres)',
+                name: storm.name + ' ' + seasonLabel(storm) + ' (pres)',
                 line: { color: color, width: 1, dash: 'dot' },
-                hovertemplate: '<b>' + storm.name + ' ' + storm.year + '</b><br>Pressure: %{y} hPa<extra></extra>',
+                hovertemplate: '<b>' + storm.name + ' ' + seasonLabel(storm) + '</b><br>Pressure: %{y} hPa<extra></extra>',
                 yaxis: 'y2',
                 showlegend: false
             });
@@ -4859,7 +4875,7 @@ function renderCompareMap() {
             L.circleMarker([first.la, first.lo], {
                 radius: 5, color: color, fillColor: color,
                 fillOpacity: 0.8, weight: 2
-            }).bindTooltip(storm.name + ' ' + storm.year + ' (genesis)', {
+            }).bindTooltip(storm.name + ' ' + seasonLabel(storm) + ' (genesis)', {
                 className: 'track-tooltip'
             }).addTo(compareMap);
         }
@@ -4872,7 +4888,7 @@ function renderCompareMap() {
             L.circleMarker([lmiPt.la, lmiPt.lo], {
                 radius: 7, color: '#fff', fillColor: color,
                 fillOpacity: 1, weight: 2
-            }).bindTooltip(storm.name + ' ' + storm.year + ' LMI: ' + (lmiPt.w || '?') + ' kt', {
+            }).bindTooltip(storm.name + ' ' + seasonLabel(storm) + ' LMI: ' + (lmiPt.w || '?') + ' kt', {
                 className: 'track-tooltip'
             }).addTo(compareMap);
         }
@@ -4905,7 +4921,7 @@ function renderCompareTable() {
         html += '<tr>' +
             '<td><span class="compare-chip-dot" style="background:' + c + '"></span></td>' +
             '<td style="font-family:DM Sans;font-weight:600;color:' + c + '">' + s.name + '</td>' +
-            '<td>' + s.year + '</td>' +
+            '<td>' + seasonLabel(s) + '</td>' +
             '<td>' + (s.basin || '-') + '</td>' +
             '<td>' + (s.peak_wind_kt || '-') + ' kt</td>' +
             '<td>' + (s.min_pres_hpa || '-') + '</td>' +
@@ -5133,7 +5149,7 @@ function _renderAnalogTable() {
             '<td><input type="checkbox" onchange="toggleAnalogCheck(\'' + s.sid + '\')"' + checked + '></td>' +
             '<td>' + (i + 1) + '</td>' +
             '<td style="color:' + getIntensityColor(s.peak_wind_kt) + ';font-family:DM Sans;font-weight:600">' + (s.name || 'UNNAMED') + '</td>' +
-            '<td>' + s.year + '</td>' +
+            '<td>' + seasonLabel(s) + '</td>' +
             '<td>' + (s.basin || '-') + '</td>' +
             '<td>' + (s.peak_wind_kt || '-') + '</td>' +
             '<td>' + (s.ri_24h != null ? '+' + s.ri_24h : '-') + '</td>' +
@@ -11075,7 +11091,7 @@ function _loadCompareIRStorm(side, storm) {
         var cat = getIntensityCategory(storm.peak_wind_kt);
         var color = getIntensityColor(storm.peak_wind_kt);
         label.innerHTML = '<span style="color:' + color + ';font-weight:600;">' +
-            (storm.name || 'UNNAMED') + '</span> ' + storm.year + ' <span style="font-size:0.7rem;color:' + color + ';">' + cat + '</span>';
+            (storm.name || 'UNNAMED') + '</span> ' + seasonLabel(storm) + ' <span style="font-size:0.7rem;color:' + color + ';">' + cat + '</span>';
     }
 
     // Build metadata URL
@@ -11914,7 +11930,7 @@ function _loadCompareMWStorm(side, storm) {
         var cat = getIntensityCategory(storm.peak_wind_kt);
         var color = getIntensityColor(storm.peak_wind_kt);
         label.innerHTML = '<span style="color:' + color + ';font-weight:600;">' +
-            (storm.name || 'UNNAMED') + '</span> ' + storm.year +
+            (storm.name || 'UNNAMED') + '</span> ' + seasonLabel(storm) +
             ' <span style="font-size:0.7rem;color:' + color + ';">' + cat + '</span>';
     }
 
