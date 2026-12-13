@@ -6078,7 +6078,7 @@ function passesFilters(c) {
 function updateMarkers() {
     if (!markers || !_getActiveData()) return; markers.clearLayers(); var n = 0;
     _getActiveData().cases.forEach(function(c) { if (passesFilters(c)) { var m = allMarkers.find(function(m) { return m.caseIndex === c.case_index; }); if (m) { markers.addLayer(m.marker); n++; } } });
-    document.getElementById('filtered-count').textContent = n;
+    document.getElementById('filtered-count').textContent = Number(n).toLocaleString();
     _searRenderRank();
 }
 
@@ -7272,7 +7272,7 @@ function _renderArchiveTracks() {
 
     var nCases = 0;
     stormKeys.forEach(function(k) { nCases += tdrStorms[k].cases.length; });
-    document.getElementById('filtered-count').textContent = nCases;
+    document.getElementById('filtered-count').textContent = Number(nCases).toLocaleString();
     _trackHintUpdate(fixTier === 0 && stormKeys.length > 3);
     console.log('Rendered ' + rendered + ' best tracks + TDR markers for ' + stormKeys.length + ' storms');
 }
