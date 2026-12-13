@@ -70,7 +70,7 @@
          .clim-panel, .ace-modal-*) live there and are reused as-is. -->
     <link rel="stylesheet" href="tc_radar_styles.css?v=20261213b">
     <link rel="stylesheet" href="global_archive_styles.css?v=20261213a">
-    <link rel="stylesheet" href="tc_climatology_styles.css?v=20261213a">
+    <link rel="stylesheet" href="tc_climatology_styles.css?v=20261213b">
 </head>
 <body>
     <a href="#tc-clim-main" class="skip-link" aria-label="Skip to main content">Skip to main content</a>
@@ -101,6 +101,29 @@
         </div>
     </header>
 
+    <!-- View tabs: the same dark strip under the top bar as the Real-Time
+         Monitor and the Global Archive (it was a segmented control inside
+         the page header, a third style of tab on the site). -->
+    <div class="ga-subbar">
+        <div class="ga-tabs tc-clim-subnav" role="tablist" aria-label="TC Climatology view">
+        <button type="button" class="ga-tab tc-clim-subnav-btn"
+                data-sub="stats" role="tab" aria-selected="false"
+                title="ACE, peak-intensity, RI, LMI distributions and seasonal cycles by basin (IBTrACS v04).">
+            Best-Track Statistics
+        </button>
+        <button type="button" class="ga-tab tc-clim-subnav-btn active"
+                data-sub="globe" role="tab" aria-selected="true"
+                title="3D ERA5 reanalysis globe with IBTrACS overlay — composites by climate index or custom year/month, plus per-pixel index correlation maps.">
+            Reanalysis Globe
+        </button>
+        <button type="button" class="ga-tab tc-clim-subnav-btn"
+                data-sub="subseasonal" role="tab" aria-selected="false"
+                title="TC genesis frequency and 6-hourly track density binned by MJO / BSISO phase (1–8). Active phases use amplitude ≥ 1.">
+            Subseasonal (MJO/BSISO)
+        </button>
+    </div>
+    </div>
+
     <main id="tc-clim-main" class="tc-clim-main" role="main">
         <!-- Page header + sub-tab strip -->
         <div class="tc-clim-header">
@@ -109,23 +132,6 @@
                     <h1 class="tc-clim-h1">TC Climatology</h1>
                     <p class="tc-clim-subtitle">Best-track statistics from IBTrACS v04 and an interactive reanalysis globe with TC tracks. Composite, correlate, and contextualize across basins and decades.</p>
                 </div>
-            </div>
-            <div class="tc-clim-subnav" role="tablist" aria-label="TC Climatology view">
-                <button type="button" class="tc-clim-subnav-btn"
-                        data-sub="stats" role="tab" aria-selected="false"
-                        title="ACE, peak-intensity, RI, LMI distributions and seasonal cycles by basin (IBTrACS v04).">
-                    Best-Track Statistics
-                </button>
-                <button type="button" class="tc-clim-subnav-btn active"
-                        data-sub="globe" role="tab" aria-selected="true"
-                        title="3D ERA5 reanalysis globe with IBTrACS overlay — composites by climate index or custom year/month, plus per-pixel index correlation maps.">
-                    Reanalysis Globe
-                </button>
-                <button type="button" class="tc-clim-subnav-btn"
-                        data-sub="subseasonal" role="tab" aria-selected="false"
-                        title="TC genesis frequency and 6-hourly track density binned by MJO / BSISO phase (1–8). Active phases use amplitude ≥ 1.">
-                    Subseasonal (MJO/BSISO)
-                </button>
             </div>
         </div>
 

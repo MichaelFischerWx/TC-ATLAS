@@ -26,7 +26,6 @@
     align-items: center;
     gap: 24px;
     flex-wrap: wrap;
-    margin-bottom: 14px;
 }
 
 .tc-clim-h1 {
@@ -43,33 +42,9 @@
     max-width: 720px;
 }
 
-.tc-clim-subnav {
-    display: inline-flex;
-    gap: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: rgba(15, 22, 35,0.02);
-}
-.tc-clim-subnav-btn {
-    padding: 9px 18px;
-    background: transparent;
-    color: var(--text-dim, #8a93a3);
-    border: none;
-    border-right: 1px solid var(--border);
-    font-family: inherit;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-}
-.tc-clim-subnav-btn:last-child { border-right: none; }
-.tc-clim-subnav-btn:hover { color: var(--text); background: rgba(15, 22, 35,0.04); }
-.tc-clim-subnav-btn.active, .tc-clim-subnav-btn.active:hover {
-    background: var(--sel-fill);
-    color: var(--sel-ink);
-    font-weight: 600;
-}
+/* The view tabs are .ga-tab buttons in a .ga-subbar (global_archive_styles
+   .css), the strip the Monitor and the Global Archive use; .tc-clim-subnav
+   and .tc-clim-subnav-btn remain as the script's hooks only. */
 
 /* ── Sub-views ─────────────────────────────────────────────── */
 .tc-clim-subview { display: block; }
