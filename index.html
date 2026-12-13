@@ -823,7 +823,7 @@
                     function draw(tiles) { tiles.forEach(function (t) { ctx.drawImage(t.im, t.x, t.y, t.size, t.size); }); }
                     // Zoom 4 covers the globe; zoom 5 and 6 sharpen the storm's own
                     // sector. Zoom 5 sits either in the frame's index or in a
-                    // second one it points to.
+                    // second one it points to. Zoom 6 is only read without zoom 5.
                     function level5() {
                         return level(5, ix).then(function (t) {
                             if (t.length || !(ix && ix.z5)) return t;
@@ -831,9 +831,13 @@
                                                                     function () { return []; });
                         });
                     }
-                    return Promise.all([level(4, ix), level5()]).then(function (lv) {
-                        draw(lv[0]); draw(lv[1]);
-                        return lv[1].length ? null : level(6, ix).then(draw);
+                    // Where zoom 5 covers the whole globe, zoom 4 underneath adds nothing.
+                    var gapless5 = ((man.global_zmax || {})[ts] || 0) >= 5;
+                    return level5().then(function (t5) {
+                        return (gapless5 && t5.length ? Promise.resolve([]) : level(4, ix)).then(function (t4) {
+                            draw(t4); draw(t5);
+                            return t5.length ? null : level(6, ix).then(draw);
+                        });
                     }).then(function () {
                         var id = ctx.getImageData(0, 0, W, W), d = id.data, lut = irLut(range), seen = 0;
                         for (var p = 0; p < d.length; p += 4) {
