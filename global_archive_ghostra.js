@@ -122,7 +122,7 @@
        global_archive.js, realtime_experimental.js) so a category reads
        identically everywhere. A domain-standard ordinal scale — deliberately
        not swapped for a single-hue ramp. */
-    var SS = ['#60a5fa', '#34d399', '#fbbf24', '#fb923c', '#f87171', '#ef4444', '#dc2626'];
+    var SS = ['#60a5fa', '#34d399', '#fbbf24', '#fb923c', '#ef4444', '#c430a0', '#8b5cf6'];
     var SS_BRK = [34, 64, 83, 96, 113, 137];
     var SS_LBL = ['TD', 'TS', 'C1', 'C2', 'C3', 'C4', 'C5'];
     /* Sequential (pressure): ONE hue, light→dark, reversed so deep = dark.

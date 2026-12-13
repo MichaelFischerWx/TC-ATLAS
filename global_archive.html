@@ -89,11 +89,11 @@
     <link rel="dns-prefetch" href="https://d.basemaps.cartocdn.com">
     <!-- Bottom-of-body bundles, discoverable from byte 0. Tokens MUST match
          the script tags below. -->
-    <link rel="preload" as="script" href="global_archive.js?v=20261209wl1">
+    <link rel="preload" as="script" href="global_archive.js?v=20261213a">
     <link rel="preload" as="script" href="assets/vendor/maplibre5/maplibre-gl.js?v=5.24.0">
 
-    <link rel="stylesheet" href="tc_radar_styles.css?v=20261119dl1">
-    <link rel="stylesheet" href="global_archive_styles.css?v=20261202sear5">
+    <link rel="stylesheet" href="tc_radar_styles.css?v=20261213b">
+    <link rel="stylesheet" href="global_archive_styles.css?v=20261213a">
 </head>
 <body>
     <a href="#global-main" class="skip-link" aria-label="Skip to main content">Skip to main content</a>
@@ -218,9 +218,9 @@
                         <span class="sb-legend-k"><i style="background:#34d399"></i>TS</span>
                         <span class="sb-legend-k"><i style="background:#fbbf24"></i>1</span>
                         <span class="sb-legend-k"><i style="background:#fb923c"></i>2</span>
-                        <span class="sb-legend-k"><i style="background:#f87171"></i>3</span>
-                        <span class="sb-legend-k"><i style="background:#ef4444"></i>4</span>
-                        <span class="sb-legend-k"><i style="background:#dc2626"></i>5</span>
+                        <span class="sb-legend-k"><i style="background:#ef4444"></i>3</span>
+                        <span class="sb-legend-k"><i style="background:#c430a0"></i>4</span>
+                        <span class="sb-legend-k"><i style="background:#8b5cf6"></i>5</span>
                         <span class="sb-legend-k sb-legend-et"><i></i>Non-tropical</span>
                     </div>
 
@@ -1000,9 +1000,9 @@
                             <h3>Intensity Comparison</h3>
                             <div class="compare-align-group">
                                 <span class="compare-align-label">Align:</span>
-                                <button class="ga-btn ga-btn-xs compare-align" data-align="absolute" onclick="setCompareAlign('absolute')">Date</button>
-                                <button class="ga-btn ga-btn-xs compare-align active" data-align="genesis" onclick="setCompareAlign('genesis')">Genesis</button>
-                                <button class="ga-btn ga-btn-xs compare-align" data-align="lmi" onclick="setCompareAlign('lmi')">LMI</button>
+                                <button class="ga-btn ga-btn-xs compare-align" data-align="absolute" onclick="setCompareAlign('absolute')" title="Line the storms up by calendar date">Date</button>
+                                <button class="ga-btn ga-btn-xs compare-align active" data-align="genesis" onclick="setCompareAlign('genesis')" title="Line the storms up by hours since each one formed">Genesis</button>
+                                <button class="ga-btn ga-btn-xs compare-align" data-align="lmi" onclick="setCompareAlign('lmi')" title="Line the storms up by hours from each one's lifetime maximum intensity (LMI)">LMI</button>
                             </div>
                         </div>
                         <div id="compare-timeline" class="chart-container"></div>
@@ -1864,13 +1864,13 @@
     <script defer src="pardig_total.js?v=20261203rt1"></script>
     <!-- Best-track loader: reads the packed IBTrACS chunks (a quarter of the bytes). -->
     <script defer src="tc_tracks.js?v=20261117tk1"></script>
-    <script defer src="global_archive.js?v=20261209wl1"></script>
+    <script defer src="global_archive.js?v=20261213a"></script>
     <!-- GHOST Reanalysis tab. Deferred like the rest so execution order holds
          (it reads allTracks/allStorms off global_archive.js), but it does no
          work until switchTab('reanalysis') calls activateGhostRAView(). -->
     <!-- Full-resolution 10 m coastline tiles for the GHOST and SEAR satellite canvases. -->
     <script defer src="coast_tiles.js?v=20261111c1"></script>
-    <script defer src="global_archive_ghostra.js?v=20261111c1"></script>
+    <script defer src="global_archive_ghostra.js?v=20261213a"></script>
     <!-- SEAR tab: boots on switchTab('sear'), like the GHOST tab. -->
     <script defer src="global_archive_sear.js?v=20261209wl1"></script>
 </body>

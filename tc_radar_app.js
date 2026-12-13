@@ -6078,7 +6078,7 @@ function passesFilters(c) {
 function updateMarkers() {
     if (!markers || !_getActiveData()) return; markers.clearLayers(); var n = 0;
     _getActiveData().cases.forEach(function(c) { if (passesFilters(c)) { var m = allMarkers.find(function(m) { return m.caseIndex === c.case_index; }); if (m) { markers.addLayer(m.marker); n++; } } });
-    document.getElementById('filtered-count').textContent = n;
+    document.getElementById('filtered-count').textContent = Number(n).toLocaleString();
     _searRenderRank();
 }
 
@@ -6282,9 +6282,9 @@ fetch('tc_radar_metadata_v4.json?v=' + TCR_DATA_TOKEN)
                     '<div class="legend-item"><div class="legend-color" style="background:#34d399"></div><span>TS</span></div>' +
                     '<div class="legend-item"><div class="legend-color" style="background:#fbbf24"></div><span>C1</span></div>' +
                     '<div class="legend-item"><div class="legend-color" style="background:#fb923c"></div><span>C2</span></div>' +
-                    '<div class="legend-item"><div class="legend-color" style="background:#f87171"></div><span>C3</span></div>' +
-                    '<div class="legend-item"><div class="legend-color" style="background:#ef4444"></div><span>C4</span></div>' +
-                    '<div class="legend-item"><div class="legend-color" style="background:#dc2626"></div><span>C5</span></div>' +
+                    '<div class="legend-item"><div class="legend-color" style="background:#ef4444"></div><span>C3</span></div>' +
+                    '<div class="legend-item"><div class="legend-color" style="background:#c430a0"></div><span>C4</span></div>' +
+                    '<div class="legend-item"><div class="legend-color" style="background:#8b5cf6"></div><span>C5</span></div>' +
                 '</div>';
             L.DomEvent.disableClickPropagation(div);
             return div;
@@ -6518,9 +6518,9 @@ var _archFdeckTraceCount = 0;
 // Saffir-Simpson intensity color for a given wind speed (kt)
 function _getSSColor(w) {
     if (w == null) return '#64748b';
-    if (w >= 137) return '#dc2626';
-    if (w >= 113) return '#ef4444';
-    if (w >= 96)  return '#f87171';
+    if (w >= 137) return '#8b5cf6';
+    if (w >= 113) return '#c430a0';
+    if (w >= 96)  return '#ef4444';
     if (w >= 83)  return '#fb923c';
     if (w >= 64)  return '#fbbf24';
     if (w >= 34)  return '#34d399';
@@ -7272,7 +7272,7 @@ function _renderArchiveTracks() {
 
     var nCases = 0;
     stormKeys.forEach(function(k) { nCases += tdrStorms[k].cases.length; });
-    document.getElementById('filtered-count').textContent = nCases;
+    document.getElementById('filtered-count').textContent = Number(nCases).toLocaleString();
     _trackHintUpdate(fixTier === 0 && stormKeys.length > 3);
     console.log('Rendered ' + rendered + ' best tracks + TDR markers for ' + stormKeys.length + ' storms');
 }

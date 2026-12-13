@@ -249,6 +249,9 @@
         footer { text-align: center; padding: 2rem; font-size: 0.75rem; color: var(--text-dim); border-top: 1px solid var(--border); }
         footer a { color: var(--blue); text-decoration: none; }
         footer a:hover { text-decoration: underline; }
+        .footer-line { margin-top: 6px; }
+        .footer-line:first-child { margin-top: 0; }
+        .footer-disclaimer { max-width: 700px; margin: 12px auto 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.6875rem; line-height: 1.5; }
         @media (max-width: 480px) {
             footer { padding: 1.5rem 16px; font-size: 0.8125rem; }
         }
@@ -262,18 +265,35 @@
         .live-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
         .live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--um-orange); box-shadow: 0 0 0 4px var(--um-orange-tint); animation: livePulse 1.8s ease-out infinite; }
         .live-meta { margin: 4px 0 0; font-size: 0.875rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-        .live-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: 8px; background: var(--cta-bg); color: #fff; font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background 0.15s; }
+        .live-link { color: var(--um-green); font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+        .live-link:hover { text-decoration: underline; }
+        .live-cta { display: none; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 9px 16px; border-radius: 8px; background: var(--cta-bg); color: #fff; font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background 0.15s; }
         .live-cta:hover { background: var(--cta-bg-hover); }
         .live.is-quiet .live-dot { background: var(--text-dim); box-shadow: none; animation: none; }
-        /* Under the tiles, so it sits with the storms however few there are
-           (at the right of the heading it floated alone beside two tiles). */
-        .live-cta-bottom { margin-top: 16px; }
         @keyframes livePulse {
             0%   { box-shadow: 0 0 0 0 rgba(244, 115, 33, 0.5); }
             70%  { box-shadow: 0 0 0 7px rgba(244, 115, 33, 0); }
             100% { box-shadow: 0 0 0 0 rgba(244, 115, 33, 0); }
         }
+        /* The tiles always fill the row. The script sets data-n (tiles shown)
+           and the column count for a wide screen (--cols) and a tablet
+           (--cols-md); a phone has two columns. One to three storms get wide
+           cards with a 16:9 picture; more keep the compact square tiles. Where
+           the last row would end short, the strongest storm's tile takes two
+           columns (span-lg / span-md / span-sm) so it ends flush. */
         .storm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
+        .storm-tiles[data-n] { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+        @media (min-width: 1101px) {
+            .storm-tiles.span-lg > :first-child { grid-column: span 2; }
+            .storm-tiles.span-lg > :first-child .storm-tile-img { flex: 1 1 0; min-height: 0; aspect-ratio: auto; }
+            .storm-tiles.span-lg > :first-child .storm-tile-img img { transform: none; }
+        }
+        @media (max-width: 1100px) and (min-width: 769px) {
+            .storm-tiles[data-n] { grid-template-columns: repeat(var(--cols-md, 3), minmax(0, 1fr)); }
+            .storm-tiles.span-md > :first-child { grid-column: span 2; }
+            .storm-tiles.span-md > :first-child .storm-tile-img { flex: 1 1 0; min-height: 0; aspect-ratio: auto; }
+            .storm-tiles.span-md > :first-child .storm-tile-img img { transform: none; }
+        }
         .storm-tile { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-raised); color: var(--text); text-decoration: none; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
         .storm-tile:hover { transform: translateY(-2px); border-color: var(--border-light); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.12); }
         .storm-tile-img { position: relative; aspect-ratio: 1 / 1; overflow: hidden; background: #0a0e14; }
@@ -287,28 +307,59 @@
         .storm-tile-name { overflow: hidden; font-size: 1rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
         .storm-tile-int { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
         .storm-tile-meta { overflow: hidden; font-size: 0.75rem; color: var(--text-dim); white-space: nowrap; text-overflow: ellipsis; }
+        /* Position and motion, and the single card's link: wide cards only. */
+        .storm-tile-more, .storm-tile-open { display: none; }
+        .is-wide .storm-tile-img { aspect-ratio: 16 / 9; }
+        .is-wide .storm-tile-img img { transform: none; }
+        .is-wide .storm-tile-body { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 14px 16px 16px; }
+        .is-wide .storm-tile-name { flex: 1 1 auto; font-size: 1.125rem; }
+        .is-wide .storm-tile-int { flex: 0 0 auto; font-size: 1rem; }
+        .is-wide .storm-tile-meta { flex: 1 0 100%; font-size: 0.8125rem; }
+        .is-wide .storm-tile-more { display: inline; }
+        /* One storm: the picture beside its details. */
+        @media (min-width: 769px) {
+            .storm-tiles[data-n="1"] .storm-tile { flex-direction: row; }
+            .storm-tiles[data-n="1"] .storm-tile-img { flex: 0 0 56%; }
+            .storm-tiles[data-n="1"] .storm-tile-body { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 6px; padding: 28px 32px; }
+            .storm-tiles[data-n="1"] .storm-tile-name { flex: none; max-width: 100%; font-size: 1.75rem; line-height: 1.2; }
+            .storm-tiles[data-n="1"] .storm-tile-int { font-size: 1.125rem; }
+            .storm-tiles[data-n="1"] .storm-tile-meta { flex: none; max-width: 100%; font-size: 0.875rem; white-space: normal; }
+            .storm-tiles[data-n="1"] .storm-tile-more { display: block; }
+            .storm-tiles[data-n="1"] .storm-tile-more > span { display: block; }
+            .storm-tiles[data-n="1"] .storm-tile-more .sep { display: none; }
+            .storm-tiles[data-n="1"] .storm-tile-open { display: block; margin-top: 10px; color: var(--um-green); font-size: 0.875rem; font-weight: 600; }
+        }
         /* Same boxes as a real tile (square image + three text lines), so the
            grid keeps its height when the storms arrive. */
         .storm-tile.is-skeleton .storm-tile-img { background: var(--surface); }
         .storm-tile.is-skeleton .sk { display: inline-block; height: 0.7em; border-radius: 4px; background: var(--border-light); vertical-align: middle; animation: skPulse 1.4s ease-in-out infinite alternate; }
         @keyframes skPulse { from { opacity: 1; } to { opacity: 0.45; } }
         .storm-tile.is-more { align-items: center; justify-content: center; padding: 16px; color: var(--um-green); font-weight: 600; text-align: center; }
+        .live-empty.is-skeleton { min-height: 82px; border-style: solid; border-color: var(--border); background: var(--surface); }
         .live-empty { grid-column: 1 / -1; padding: 28px 20px; border: 1px dashed var(--border-light); border-radius: 12px; color: var(--text-dim); text-align: center; }
         .live-empty a { color: var(--um-green); font-weight: 600; text-decoration: none; }
         .live-empty a:hover { text-decoration: underline; }
+        .storm-tile-sat { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(10,14,20,0.6); color: #d5dbe6; font-size: 0.6875rem; line-height: 1.5; pointer-events: none; }
         .storm-tile-img.no-img::after { content: 'No satellite image yet'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 12px; color: #8a93a3; font-size: 0.75rem; text-align: center; }
 
         /* ── Explore + examples ───────────────────────── */
         .tools, .examples { max-width: 1200px; margin: 0 auto; padding: 0 24px 3.5rem; }
         .section-h { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
-        .tool-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-        .tool { display: flex; align-items: flex-start; gap: 14px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); color: var(--text); text-decoration: none; transition: border-color 0.15s, transform 0.15s; }
+        /* One card per tool, in the top bar's order; each card's small links
+           open the parts of that tool people look for by name. */
+        .tool-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+        .tool { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); color: var(--text); transition: border-color 0.15s, transform 0.15s; }
         .tool:hover { transform: translateY(-1px); border-color: var(--um-green); }
         .tool-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 9px; background: var(--um-green-tint); color: var(--um-green); }
         .tool-icon svg { width: 20px; height: 20px; stroke-width: 1.8; }
-        .tool-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-        .tool-title { font-size: 1rem; font-weight: 600; }
-        .tool-desc { font-size: 0.875rem; line-height: 1.5; color: var(--text-dim); }
+        .tool-title { margin: 0; font-size: 1rem; font-weight: 600; }
+        .tool-title a { color: inherit; text-decoration: none; }
+        /* The whole card opens the tool; the small links sit above that. */
+        .tool-title a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+        .tool-desc { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-dim); }
+        .tool-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: auto 0 0; padding: 6px 0 0; list-style: none; }
+        .tool-links a { position: relative; z-index: 1; color: var(--um-green); font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
+        .tool-links a:hover { text-decoration: underline; }
         .example-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
         .example { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-raised); color: var(--text); text-decoration: none; transition: transform 0.15s, border-color 0.15s; }
         .example:hover { transform: translateY(-2px); border-color: var(--border-light); }
@@ -325,6 +376,7 @@
         .update-lines { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
         .update-lines a { display: flex; align-items: baseline; gap: 20px; padding: 12px 2px; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
         .update-lines a:hover .update-title { color: var(--um-green); }
+        /* A date repeated from the row above is left out (the cell stays). */
         .update-lines time { flex: none; width: 88px; font-size: 0.8125rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
         .update-title { min-width: 0; font-weight: 500; }
 
@@ -358,8 +410,24 @@
             }
             .live, .tools, .examples, .updates { padding-left: 16px; padding-right: 16px; }
             .update-lines a { flex-direction: column; gap: 2px; }
-            .live-cta-bottom { display: flex; margin-top: 12px; }
-            .storm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+            .update-lines time:empty { display: none; }
+            /* A phone gets the full-width button under the tiles instead of
+               the link beside the heading. */
+            .live-link { display: none; }
+            .live-cta { display: flex; }
+            .storm-tiles, .storm-tiles[data-n] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+            .storm-tiles[data-n="1"] { grid-template-columns: 1fr; }
+            .storm-tiles.span-sm > :first-child { grid-column: span 2; }
+            .storm-tiles.span-sm > :first-child .storm-tile-img { aspect-ratio: 16 / 9 !important; }
+            .storm-tiles.span-sm > :first-child .storm-tile-img img { transform: none !important; }
+            /* Two or three storms sit two to a row here: compact tiles again. */
+            .storm-tiles.is-wide:not([data-n="1"]) .storm-tile-img { aspect-ratio: 1 / 1; }
+            .storm-tiles.is-wide:not([data-n="1"]) .storm-tile-img img { transform: scale(1.35); }
+            .storm-tiles.is-wide:not([data-n="1"]) .storm-tile-body { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; padding: 10px 12px 12px; }
+            .storm-tiles.is-wide:not([data-n="1"]) .storm-tile-name { flex: none; font-size: 1rem; }
+            .storm-tiles.is-wide:not([data-n="1"]) .storm-tile-int { font-size: 0.875rem; }
+            .storm-tiles.is-wide:not([data-n="1"]) .storm-tile-meta { flex: none; font-size: 0.75rem; }
+            .storm-tiles.is-wide:not([data-n="1"]) .storm-tile-more { display: none; }
             .tool-list, .example-grid { grid-template-columns: 1fr; }
         }
 
@@ -389,7 +457,7 @@
             <div class="topbar-brand">
                 <a class="topbar-home" href="index.html" aria-label="TC-ATLAS home">
                     <img src="tc-atlas-favicon-64.png?v=20261009p1a" alt="" class="topbar-icon" width="28" height="28">
-                    <div class="topbar-logo" role="heading" aria-level="1">TC-ATLAS</div>
+                    <div class="topbar-logo">TC-ATLAS</div>
                 </a>
             </div>
             <nav aria-label="Main navigation">
@@ -405,7 +473,7 @@
                 <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
                 <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             </button>
-            <button class="nav-hamburger" onclick="this.classList.toggle('open');document.querySelector('.topbar-nav').classList.toggle('mobile-open')" aria-label="Menu">&#9776;</button>
+            <button class="nav-hamburger" onclick="var o=this.classList.toggle('open');this.setAttribute('aria-expanded',o);document.querySelector('.topbar-nav').classList.toggle('mobile-open',o)" aria-label="Menu" aria-expanded="false">&#9776;</button>
         </div>
     </header>
 
@@ -428,44 +496,45 @@
                 <h2 class="live-title" id="live-title"><span class="live-dot" aria-hidden="true"></span>Active now</h2>
                 <p class="live-meta" id="live-meta" role="status">Loading live storms&hellip;</p>
             </div>
+            <a class="live-link" href="realtime_ir.html">Open the Real-Time Monitor <span aria-hidden="true">&rarr;</span></a>
         </div>
-        <div class="storm-tiles" id="storm-tiles">
-            <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:58%"></i></span><span class="storm-tile-int"><i class="sk" style="width:72%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:46%"></i></span></span></div>
-            <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:58%"></i></span><span class="storm-tile-int"><i class="sk" style="width:72%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:46%"></i></span></span></div>
-            <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:58%"></i></span><span class="storm-tile-int"><i class="sk" style="width:72%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:46%"></i></span></span></div>
-            <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:58%"></i></span><span class="storm-tile-int"><i class="sk" style="width:72%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:46%"></i></span></span></div>
+        <!-- Placeholders for three storms; the script swaps in the number seen on the last visit. -->
+        <div class="storm-tiles is-wide" id="storm-tiles" data-n="3" style="--cols:3;--cols-md:3">
+            <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:40%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:60%"></i></span></span></div>
+            <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:40%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:60%"></i></span></span></div>
+            <div class="storm-tile is-skeleton" aria-hidden="true"><span class="storm-tile-img"></span><span class="storm-tile-body"><span class="storm-tile-name"><i class="sk" style="width:40%"></i></span><span class="storm-tile-meta"><i class="sk" style="width:60%"></i></span></span></div>
         </div>
-        <a class="live-cta live-cta-bottom" href="realtime_ir.html">Open the Real-Time Monitor <span aria-hidden="true">&rarr;</span></a>
+        <a class="live-cta" href="realtime_ir.html">Open the Real-Time Monitor <span aria-hidden="true">&rarr;</span></a>
     </section>
 
-    <!-- ── The other tools ──────────────────────────────── -->
+    <!-- ── The four tools, in the top bar's order, with links into their parts ── -->
     <section class="tools" id="tools" aria-labelledby="tools-title">
         <h2 class="section-h" id="tools-title">Explore</h2>
         <div class="tool-list">
-            <a class="tool" href="realtime_ir.html#recon">
-                <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/></svg></span>
-                <span class="tool-text"><span class="tool-title">Recon</span><span class="tool-desc">Hurricane-hunter missions live, and every 2026 flight archived: flight-level winds, dropsondes, Doppler radar.</span></span>
-            </a>
-            <a class="tool" href="global_archive.html">
-                <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
-                <span class="tool-text"><span class="tool-title">Global Archive</span><span class="tool-desc">Every tropical cyclone since 1842: tracks, intensity, infrared imagery and side-by-side comparison.</span></span>
-            </a>
-            <a class="tool" href="archive_season.html">
-                <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span>
-                <span class="tool-text"><span class="tool-title">Global IR Archive</span><span class="tool-desc">Replay any season since 1980 over near-global infrared imagery, with every storm&rsquo;s track.</span></span>
-            </a>
-            <a class="tool" href="explorer.html">
+            <div class="tool">
                 <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg></span>
-                <span class="tool-text"><span class="tool-title">TC-RADAR</span><span class="tool-desc">1,640 airborne Doppler radar analyses from 1997&ndash;2025, with 3D winds and cross-sections.</span></span>
-            </a>
-            <a class="tool" href="explorer.html?tab=composites">
-                <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span>
-                <span class="tool-text"><span class="tool-title">TC-RADAR Composites</span><span class="tool-desc">Composite radar structure across storms, filtered by intensity, shear, tilt and motion.</span></span>
-            </a>
-            <a class="tool" href="tc_climatology.html">
+                <h3 class="tool-title"><a href="realtime_ir.html">Real-Time Monitor</a></h3>
+                <p class="tool-desc">Every active storm on a global satellite map, with hurricane-hunter missions as they fly and every 2026 flight archived.</p>
+                <ul class="tool-links"><li><a href="realtime_ir.html">Global map</a></li><li><a href="realtime_ir.html#satellite">Storm satellite</a></li><li><a href="realtime_ir.html#recon">Recon</a></li><li><a href="realtime_ir.html#subseasonal">Subseasonal</a></li><li><a href="realtime_ir.html#seasonal">Seasonal</a></li></ul>
+            </div>
+            <div class="tool">
+                <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+                <h3 class="tool-title"><a href="global_archive.html">Global Archive</a></h3>
+                <p class="tool-desc">Every tropical cyclone since 1842: tracks, intensity and infrared imagery. Replay any season since 1980 over near-global infrared.</p>
+                <ul class="tool-links"><li><a href="global_archive.html">Storm browser</a></li><li><a href="global_archive.html#tab=compare">Compare storms</a></li><li><a href="archive_season.html">Global IR Archive</a></li></ul>
+            </div>
+            <div class="tool">
+                <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/></svg></span>
+                <h3 class="tool-title"><a href="explorer.html">TC-RADAR</a></h3>
+                <p class="tool-desc">1,640 airborne Doppler radar analyses from 1997&ndash;2025, with 3D winds and cross-sections, and composites across storms.</p>
+                <ul class="tool-links"><li><a href="explorer.html">Explorer</a></li><li><a href="explorer.html?tab=composites">Composites</a></li><li><a href="tc_radar_readme.html">Data &amp; docs</a></li></ul>
+            </div>
+            <div class="tool">
                 <span class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span>
-                <span class="tool-text"><span class="tool-title">TC Climatology</span><span class="tool-desc">Basin statistics, an ERA5 reanalysis globe, and MJO and BSISO phase composites.</span></span>
-            </a>
+                <h3 class="tool-title"><a href="tc_climatology.html">TC Climatology</a></h3>
+                <p class="tool-desc">Basin statistics, an ERA5 reanalysis globe, and MJO and BSISO phase composites.</p>
+                <ul class="tool-links"><li><a href="tc_climatology.html#sub=stats">Best-track statistics</a></li><li><a href="tc_climatology.html">Reanalysis globe</a></li><li><a href="tc_climatology.html#sub=subseasonal" title="Storm activity by phase of the Madden&ndash;Julian Oscillation and the Boreal Summer Intraseasonal Oscillation">MJO and BSISO</a></li></ul>
+            </div>
         </div>
     </section>
 
@@ -500,10 +569,10 @@
     </main>
 
     <footer>
-        <div><a href="about.html">About</a> &middot; <a href="changelog.html">Updates</a> &middot; <a href="about.html#cite">How to cite</a></div>
-        <div style="margin-top:6px;">Created by Michael S. Fischer &middot; University of Miami</div>
-        <div style="margin-top:6px;">Built with assistance from <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> (Anthropic)</div>
-        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:0.72rem;color:var(--text-dim);max-width:700px;margin-left:auto;margin-right:auto;line-height:1.5;">
+        <div class="footer-line"><a href="about.html">About</a> &middot; <a href="changelog.html">Updates</a> &middot; <a href="about.html#cite">How to cite</a> &middot; <a href="about.html#contact">Contact</a></div>
+        <div class="footer-line">Created by Michael S. Fischer &middot; University of Miami, in collaboration with NOAA&rsquo;s Hurricane Research Division</div>
+        <div class="footer-line">Built with assistance from <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> (Anthropic)</div>
+        <div class="footer-disclaimer">
             <strong>Disclaimer:</strong> TC-ATLAS is a research visualization platform developed at the University of Miami in collaboration with NOAA&rsquo;s Hurricane Research Division. It is provided for research and educational purposes only and is not intended for operational forecasting or decision-making. Data products are provided as-is without warranty. Real-time products may experience delays or interruptions. The developers assume no liability for the use or interpretation of information presented on this site.
         </div>
     </footer>
@@ -523,9 +592,10 @@
         var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         // The site's Saffir-Simpson colors (global_archive.js SS_COLORS).
         var CAT_COLOR = { TD: '#60a5fa', TS: '#34d399', C1: '#fbbf24', C2: '#fb923c',
-                          C3: '#f87171', C4: '#ef4444', C5: '#dc2626' };
+                          C3: '#ef4444', C4: '#c430a0', C5: '#8b5cf6' };
         var INVEST_COLOR = '#64748b';
-        var BASIN = { ATL: 'Atlantic', EPAC: 'East Pacific', CPAC: 'Central Pacific',
+        // Names as the Global Archive gives them (global_archive.js BASIN_NAMES).
+        var BASIN = { ATL: 'North Atlantic', EPAC: 'East Pacific', CPAC: 'Central Pacific',
                       WPAC: 'West Pacific', IO: 'North Indian' };
 
         function escHtml(s) {
@@ -569,6 +639,236 @@
             return BASIN[b] || '';
         }
 
+        // "15.0°S 70.0°E" and "WSW at 8 kt": shown on the wide cards only.
+        function fmtPos(s) {
+            var lat = Number(s.lat), lon = Number(s.lon);
+            if (s.lat == null || s.lon == null || isNaN(lat) || isNaN(lon)) return '';
+            if (lon > 180) lon -= 360;
+            return Math.abs(lat).toFixed(1) + '\u00b0' + (lat < 0 ? 'S' : 'N') + ' ' +
+                   Math.abs(lon).toFixed(1) + '\u00b0' + (lon < 0 ? 'W' : 'E');
+        }
+        var COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
+                       'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+        function fmtMotion(s) {
+            var kt = Number(s.motion_kt), deg = Number(s.motion_deg);
+            if (s.motion_kt == null || isNaN(kt)) return '';
+            if (kt < 1) return 'Nearly stationary';
+            if (s.motion_deg == null || isNaN(deg)) return '';
+            return 'Moving ' + COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16] +
+                   ' at ' + Math.round(kt) + ' kt';
+        }
+
+        // Lay n tiles out so every row is full: 1-3 as wide cards in one row;
+        // more as square tiles, in one row while they stay a readable size
+        // and in even rows after that. When the count doesn't divide, the
+        // first tile takes two columns (see the span-* rules in the CSS).
+        function layout(n) {
+            var lg = n <= 6 ? n : Math.ceil(n / 2);
+            var md = n <= 4 ? n : n <= 10 ? Math.ceil(n / 2) : 4;
+            grid.setAttribute('data-n', n);
+            grid.style.setProperty('--cols', Math.max(lg, 1));
+            grid.style.setProperty('--cols-md', Math.max(md, 1));
+            grid.classList.toggle('is-wide', n >= 1 && n <= 3);
+            grid.classList.toggle('span-lg', n > lg && n % lg === lg - 1);
+            grid.classList.toggle('span-md', n > md && n % md === md - 1);
+            grid.classList.toggle('span-sm', n > 1 && n % 2 === 1);
+        }
+        function unlayout() {
+            grid.removeAttribute('data-n');
+            grid.classList.remove('is-wide', 'span-lg', 'span-md', 'span-sm');
+        }
+        // The loading placeholders take the shape the grid had on the last
+        // visit (storm counts change slowly), so the page doesn't jump.
+        var COUNT_KEY = 'tc-atlas-home-tiles';
+        (function () {
+            var n;
+            try { n = parseInt(localStorage.getItem(COUNT_KEY), 10); } catch (e) {}
+            if (isNaN(n)) n = 3;
+            if (n <= 0) {
+                unlayout();
+                grid.innerHTML = '<p class="live-empty is-skeleton" aria-hidden="true">&nbsp;</p>';
+                return;
+            }
+            var one = grid.querySelector('.storm-tile.is-skeleton');
+            if (!one) return;
+            var html = '';
+            for (var i = 0; i < Math.min(n, 12); i++) html += one.outerHTML;
+            grid.innerHTML = html;
+            layout(Math.min(n, 12));
+        })();
+        function remember(n) { try { localStorage.setItem(COUNT_KEY, String(n)); } catch (e) {} }
+
+        // ── Picture for a storm in Meteosat-9's sector ────────────────────
+        // The per-storm ir-frame.jpg is rendered from GOES or Himawari only,
+        // which see Africa and the western Indian Ocean at the edge of their
+        // disk or not at all. The Monitor's global mosaic does carry
+        // Meteosat-9 there, so for those storms the tile is cut from the
+        // mosaic's own tiles (as the Monitor's storm card is) and colored
+        // with the same table. Anything missing falls back to ir-frame.jpg.
+        var MOSAIC = 'https://cdn.tcatlas.org/mosaic-v3/ir';
+        var SAT_SUBLON = { east: -75.2, west: -137.2, hima: 140.7, met9: 45.5 };
+        function nadirSat(lat, lon) {
+            var best = null, bestC = -2;
+            Object.keys(SAT_SUBLON).forEach(function (k) {
+                var c = Math.cos((lon - SAT_SUBLON[k]) * Math.PI / 180);
+                if (c > bestC) { bestC = c; best = k; }
+            });
+            return best;
+        }
+        // Brightness temperature (K) to color: the site's IR table
+        // (satellite_ir._IR_TB_STOPS / IR_COLORMAPS['claude-ir']).
+        var IR_STOPS = [[310,12,12,22],[293,70,70,82],[283,120,120,132],[273,180,180,192],
+            [263,216,218,228],[253,140,210,220],[248,68,180,196],[243,32,148,166],
+            [238,40,178,116],[233,96,208,68],[228,192,220,40],[223,238,196,48],
+            [218,228,132,48],[213,214,78,56],[208,180,36,68],[203,196,48,156],
+            [198,168,64,200],[193,120,48,180],[190,64,24,140],[187,40,60,196],
+            [184,76,116,236],[181,136,164,250],[176,152,168,248],[170,255,255,255]];
+        function irLut(range) {            // tile value 1..255 spans range[1]..range[0] K; 0 = no data
+            var lut = new Uint8Array(256 * 4), T = IR_STOPS;
+            for (var i = 1; i < 256; i++) {
+                var tb = range[1] - (i / 255) * (range[1] - range[0]);
+                tb = Math.max(T[T.length - 1][0], Math.min(T[0][0], tb));
+                var k = 0;
+                while (k < T.length - 2 && tb < T[k + 1][0]) k++;
+                var f = (T[k][0] - tb) / (T[k][0] - T[k + 1][0]);
+                for (var c = 0; c < 3; c++) lut[i * 4 + c] = Math.round(T[k][c + 1] + f * (T[k + 1][c + 1] - T[k][c + 1]));
+                lut[i * 4 + 3] = 255;
+            }
+            return lut;
+        }
+        function getJson(url, opts) {
+            return fetch(url, opts || {}).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
+                return r.json();
+            });
+        }
+        var mosaicManifest = null, packNoRange = false;
+        // One tile as an <img>, or null when it is absent or unreadable.
+        // entry = [offset, length] in the frame's pack; null = a plain tile file.
+        function mosaicTile(url, entry) {
+            if (entry && packNoRange) return Promise.resolve(null);
+            var ctl = entry && window.AbortController ? new AbortController() : null;
+            var req = entry
+                ? fetch(url, { headers: { Range: 'bytes=' + entry[0] + '-' + (entry[0] + entry[1] - 1) },
+                               signal: ctl ? ctl.signal : undefined })
+                : fetch(url);
+            return req.then(function (r) {
+                if (entry && r.status !== 206) {
+                    // A pack answered whole (no range support) is far too big
+                    // to take for one tile: drop it and stop asking.
+                    if (r.ok) packNoRange = true;
+                    if (ctl) ctl.abort();
+                    return null;
+                }
+                return r.ok ? r.arrayBuffer() : null;
+            }).then(function (ab) {
+                if (!ab || ab.byteLength < 8) return null;
+                var sig = new Uint8Array(ab, 0, 4);
+                if (sig[0] !== 0x89 || sig[1] !== 0x50 || sig[2] !== 0x4E || sig[3] !== 0x47) return null;
+                return new Promise(function (res) {
+                    var u = URL.createObjectURL(new Blob([ab], { type: 'image/png' }));
+                    var im = new Image();
+                    im.onload = function () { URL.revokeObjectURL(u); res(im); };
+                    im.onerror = function () { URL.revokeObjectURL(u); res(null); };
+                    im.src = u;
+                });
+            }).catch(function () { return null; });
+        }
+        // Resolves to a blob: URL of a 20°-wide picture centered on (lat, lon),
+        // or rejects when the mosaic can't supply one.
+        function mosaicCutout(lat, lon) {
+            mosaicManifest = mosaicManifest || getJson(MOSAIC + '/frames.json', { cache: 'no-store' });
+            return mosaicManifest.then(function (man) {
+                // Newest frame that Meteosat-9 made it into (its fetch can miss a cycle).
+                var frames = man.frames || [], sats = man.frame_sats || {}, ts = null;
+                for (var i = frames.length - 1; i >= Math.max(0, frames.length - 6) && !ts; i--) {
+                    if ((sats[frames[i]] || []).indexOf('met9') >= 0) ts = frames[i];
+                }
+                if (!ts) throw new Error('no recent Meteosat-9 frame');
+                var base = MOSAIC + '/' + ts;
+                var packed = (man.pack_frames || []).indexOf(ts) >= 0;
+                var range = (man.ir_trange || {})[ts] || [190, 310];
+                return (packed ? getJson(base + '/index.json') : Promise.resolve(null)).then(function (ix) {
+                    if (packed && !(ix && ix.tiles)) throw new Error('no tile index');
+                    // A square in Web Mercator (the tiles' own projection), 20° of longitude wide.
+                    var Y = function (la) { return (1 - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / Math.PI) / 2; };
+                    var span = 20 / 360, x0 = (lon + 180) / 360 - span / 2, y0 = Y(lat) - span / 2;
+                    var S = 512 * 32;                         // world width in pixels at zoom 5
+                    var W = Math.round(span * S);
+                    var cv = document.createElement('canvas');
+                    cv.width = cv.height = W;
+                    var ctx = cv.getContext('2d', { willReadFrequently: true });
+                    ctx.imageSmoothingEnabled = false;        // the pixels are indices, not colors
+                    function level(z, index) {
+                        var n = Math.pow(2, z), jobs = [];
+                        var txA = Math.floor(x0 * n), txB = Math.floor((x0 + span) * n - 1e-9);
+                        var tyA = Math.max(0, Math.floor(y0 * n)), tyB = Math.min(n - 1, Math.floor((y0 + span) * n - 1e-9));
+                        for (var tx = txA; tx <= txB; tx++) {
+                            for (var ty = tyA; ty <= tyB; ty++) {
+                                var key = z + '/' + (((tx % n) + n) % n) + '/' + ty, entry = null;
+                                if (index) {
+                                    entry = index.tiles && index.tiles[key];
+                                    if (!entry) continue;
+                                }
+                                jobs.push((function (tx, ty) {
+                                    var url = index ? base + '/' + (index.pack || 'pack.bin') : base + '/' + key + '.png';
+                                    return mosaicTile(url, entry).then(function (im) {
+                                        return im && { im: im, x: (tx / n - x0) * S, y: (ty / n - y0) * S, size: S / n };
+                                    });
+                                })(tx, ty));
+                            }
+                        }
+                        return Promise.all(jobs).then(function (t) { return t.filter(Boolean); });
+                    }
+                    function draw(tiles) { tiles.forEach(function (t) { ctx.drawImage(t.im, t.x, t.y, t.size, t.size); }); }
+                    // Zoom 4 covers the globe; zoom 5 and 6 sharpen the storm's own
+                    // sector. Zoom 5 sits either in the frame's index or in a
+                    // second one it points to. Zoom 6 is only read without zoom 5.
+                    function level5() {
+                        return level(5, ix).then(function (t) {
+                            if (t.length || !(ix && ix.z5)) return t;
+                            return getJson(base + '/' + ix.z5).then(function (ix5) { return level(5, ix5); },
+                                                                    function () { return []; });
+                        });
+                    }
+                    // Where zoom 5 covers the whole globe, zoom 4 underneath adds nothing.
+                    var gapless5 = ((man.global_zmax || {})[ts] || 0) >= 5;
+                    return level5().then(function (t5) {
+                        return (gapless5 && t5.length ? Promise.resolve([]) : level(4, ix)).then(function (t4) {
+                            draw(t4); draw(t5);
+                            return t5.length ? null : level(6, ix).then(draw);
+                        });
+                    }).then(function () {
+                        var id = ctx.getImageData(0, 0, W, W), d = id.data, lut = irLut(range), seen = 0;
+                        for (var p = 0; p < d.length; p += 4) {
+                            var v = d[p + 3] ? d[p] : 0;
+                            if (v) seen++;
+                            d[p] = lut[v * 4]; d[p + 1] = lut[v * 4 + 1]; d[p + 2] = lut[v * 4 + 2]; d[p + 3] = lut[v * 4 + 3];
+                        }
+                        if (seen < 0.6 * W * W) throw new Error('mosaic has too little data here');
+                        ctx.putImageData(id, 0, 0);
+                        // Flatten onto the tile's own background for the JPEG.
+                        var out = document.createElement('canvas');
+                        out.width = out.height = W;
+                        var octx = out.getContext('2d');
+                        octx.fillStyle = '#0a0e14';
+                        octx.fillRect(0, 0, W, W);
+                        octx.drawImage(cv, 0, 0);
+                        return new Promise(function (res, rej) {
+                            out.toBlob(function (b) { b ? res(URL.createObjectURL(b)) : rej(new Error('no blob')); },
+                                       'image/jpeg', 0.88);
+                        });
+                    });
+                });
+            });
+        }
+        function withTimeout(p, ms) {
+            return new Promise(function (res, rej) {
+                var t = setTimeout(function () { rej(new Error('timed out')); }, ms);
+                p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+            });
+        }
+
         function tileHtml(s, newestMs) {
             var atcf = String(s.atcf_id || '');
             var name = s.name || 'Unnamed';
@@ -579,11 +879,16 @@
             var color = invest || isNonTC(s) ? INVEST_COLOR : (CAT_COLOR[cat] || INVEST_COLOR);
             var known = /^[A-Za-z]{2}\d{6}$/.test(atcf);
             var href = known ? 'realtime_ir.html#storm=' + encodeURIComponent(atcf) : 'realtime_ir.html';
-            var img = known
-                ? '<img src="' + API_BASE + '/ir-monitor/storm/' + encodeURIComponent(atcf) +
-                  '/ir-frame.jpg?frame_index=-1&amp;interval_min=30&amp;lookback_hours=6"' +
-                  ' alt="" loading="lazy" decoding="async">'
-                : '';
+            var jpg = API_BASE + '/ir-monitor/storm/' + encodeURIComponent(atcf) +
+                '/ir-frame.jpg?frame_index=-1&amp;interval_min=30&amp;lookback_hours=6';
+            var lat = Number(s.lat), lon = Number(s.lon);
+            // A storm Meteosat-9 sees best gets its picture from the mosaic
+            // (set in render); ir-frame.jpg is then the fallback.
+            var met9 = known && s.lat != null && s.lon != null && !isNaN(lat) && !isNaN(lon) &&
+                Math.abs(lat) < 60 && nadirSat(lat, lon) === 'met9';
+            var img = !known ? ''
+                : met9 ? '<img data-jpg="' + jpg + '" data-lat="' + lat + '" data-lon="' + lon + '" alt="" decoding="async">'
+                : '<img src="' + jpg + '" alt="" loading="lazy" decoding="async">';
             var intensity = [
                 s.vmax_kt != null ? Math.round(s.vmax_kt) + ' kt' : '',
                 s.mslp_hpa != null ? Math.round(s.mslp_hpa) + ' hPa' : ''
@@ -591,6 +896,9 @@
             // The header gives the newest fix time; a tile names its own only
             // when that is older (feeds update on different cycles).
             var fixMs = Date.parse(s.last_fix_utc || '');
+            var more = [fmtPos(s), fmtMotion(s)].filter(Boolean).map(function (t) {
+                return '<span><span class="sep"> &middot; </span>' + escHtml(t) + '</span>';
+            }).join('');
             var olderFix = fixMs && newestMs - fixMs >= 3 * 3600e3
                 ? '<span class="storm-tile-meta">as of ' + escHtml(fmtUTC(s.last_fix_utc)) + '</span>' : '';
             return '<a class="storm-tile" href="' + href + '" title="Open ' + escHtml(name) + ' in the Real-Time Monitor">' +
@@ -601,13 +909,16 @@
                 '<span class="storm-tile-body">' +
                     '<span class="storm-tile-name">' + escHtml(name) + '</span>' +
                     '<span class="storm-tile-int">' + (intensity || '&nbsp;') + '</span>' +
-                    '<span class="storm-tile-meta">' + (escHtml(basinName(s)) || '&nbsp;') + '</span>' + olderFix +
+                    '<span class="storm-tile-meta">' + (escHtml(basinName(s)) || '&nbsp;') +
+                        '<span class="storm-tile-more">' + more + '</span></span>' + olderFix +
+                    '<span class="storm-tile-open">Open in the Real-Time Monitor &rarr;</span>' +
                 '</span></a>';
         }
 
         function showEmpty(html, metaText) {
             section.classList.add('is-quiet');
             meta.textContent = metaText;
+            unlayout();
             grid.innerHTML = '<p class="live-empty">' + html + '</p>';
         }
 
@@ -617,6 +928,7 @@
                 showEmpty('No tropical cyclones are active right now. ' +
                     '<a href="archive_season.html">Replay a past season &rarr;</a>',
                     'No active tropical cyclones');
+                remember(0);
                 return;
             }
             // Tropical cyclones strongest first, then post-tropical cyclones
@@ -655,6 +967,8 @@
                     (storms.length - shown.length) + ' more in the Real-Time Monitor</a>';
             }
             grid.innerHTML = html;
+            layout(grid.children.length);
+            remember(grid.children.length);
             Array.prototype.forEach.call(grid.querySelectorAll('.storm-tile-img img'), function (img) {
                 function shown() { img.classList.add('is-loaded'); }
                 if (img.complete && img.naturalWidth) shown();
@@ -663,6 +977,21 @@
                     img.parentNode.classList.add('no-img');
                     img.remove();
                 });
+                var jpg = img.getAttribute('data-jpg');
+                if (!jpg) return;
+                var canDraw = window.Promise && window.URL && URL.createObjectURL && HTMLCanvasElement.prototype.toBlob;
+                (canDraw ? withTimeout(mosaicCutout(+img.getAttribute('data-lat'), +img.getAttribute('data-lon')), 12000)
+                         : Promise.reject(new Error('unsupported')))
+                    .then(function (url) {
+                        img.src = url;
+                        var credit = document.createElement('span');
+                        credit.className = 'storm-tile-sat';
+                        credit.textContent = 'Meteosat-9 \u00a9 EUMETSAT';
+                        img.parentNode.appendChild(credit);
+                    }, function (e) {
+                        img.src = jpg;
+                        try { console.warn('[TC-ATLAS] Meteosat-9 picture unavailable, using ir-frame.jpg:', e); } catch (x) {}
+                    });
             });
         }
 
@@ -672,7 +1001,8 @@
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(render)
             .catch(function (e) {
-                // The Real-Time Monitor button sits right under this message.
+                // The Real-Time Monitor link sits beside the heading (under the
+                // message on a phone).
                 showEmpty('Live storms couldn&rsquo;t be loaded just now.',
                     'Live storms unavailable');
                 try { console.warn('[TC-ATLAS] active storms unavailable:', e); } catch (x) {}
@@ -691,7 +1021,7 @@
             .then(function (html) {
                 var doc = new DOMParser().parseFromString(html, 'text/html');
                 var entries = doc.querySelectorAll('#changelog > .changelog-entry');
-                var n = 0;
+                var n = 0, lastDate = null;
                 for (var i = 0; i < entries.length && n < 3; i++) {
                     var time = entries[i].querySelector('.changelog-date time');
                     var lead = entries[i].querySelector('.changelog-text strong');
@@ -701,7 +1031,10 @@
                     a.href = 'changelog.html';
                     var t = document.createElement('time');
                     t.dateTime = time.getAttribute('datetime') || '';
-                    t.textContent = time.textContent.trim();
+                    // Entries published together share a date: print it once.
+                    var dateText = time.textContent.trim();
+                    t.textContent = dateText === lastDate ? '' : dateText;
+                    lastDate = dateText;
                     var title = document.createElement('span');
                     title.className = 'update-title';
                     title.textContent = lead.textContent.trim().replace(/\.$/, '');

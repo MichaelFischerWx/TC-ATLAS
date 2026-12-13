@@ -961,8 +961,8 @@
     // ── Saffir-Simpson helpers ───────────────────────────────────────────
     function intensityColor(vmax) {
         if (!vmax) return '#6b7280'; if (vmax < 34) return '#60a5fa'; if (vmax < 64) return '#34d399';
-        if (vmax < 83) return '#fbbf24'; if (vmax < 96) return '#fb923c'; if (vmax < 113) return '#f87171';
-        if (vmax < 137) return '#ef4444'; return '#dc2626';
+        if (vmax < 83) return '#fbbf24'; if (vmax < 96) return '#fb923c'; if (vmax < 113) return '#ef4444';
+        if (vmax < 137) return '#c430a0'; return '#8b5cf6';
     }
     function intensityCategory(vmax) {
         if (!vmax) return 'Unknown'; if (vmax < 34) return 'TD'; if (vmax < 64) return 'TS';

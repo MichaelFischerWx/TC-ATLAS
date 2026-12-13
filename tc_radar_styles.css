@@ -1949,20 +1949,25 @@ footer a:hover { text-decoration: underline; }
     color: var(--border-light);
     font-weight: 600;
 }
+/* Composites is one of the page's two modes, so its button is the size of
+   the download button beside it (outlined, where that one is filled) rather
+   than a 10 px pill the size of the version tag. */
 .dataset-stats-strip .dataset-composites-btn {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 1px 9px;
-    font: 600 0.625rem 'DM Sans', sans-serif;
-    letter-spacing: 0.02em;
+    gap: 7px;
+    padding: 6px 14px;
+    font: 600 0.875rem 'DM Sans', sans-serif;
     color: var(--um-green);
-    background: var(--um-green-tint);
-    border: 1px solid transparent;
-    border-radius: var(--radius-pill);
+    background: transparent;
+    border: 1px solid var(--um-green);
+    border-radius: var(--radius);
+    white-space: nowrap;
     cursor: pointer;
+    transition: background 0.15s;
 }
-.dataset-stats-strip .dataset-composites-btn:hover { border-color: var(--um-green); }
+.dataset-stats-strip .dataset-composites-btn svg { width: 14px; height: 14px; }
+.dataset-stats-strip .dataset-composites-btn:hover { background: var(--um-green-tint); }
 /* The dataset's download / documentation entry point: the one filled button
    in the strip, so it reads as the way to get the data. */
 .dataset-stats-strip .dataset-download-btn {
@@ -1984,7 +1989,7 @@ footer a:hover { text-decoration: underline; }
 .dataset-stats-strip .dataset-download-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .dataset-stats-strip .dataset-version {
     margin-left: auto;
-    background: rgba(0, 229, 255, 0.15);
+    background: rgba(244, 115, 33, 0.12);   /* a tint of its own orange text (was a leftover cyan) */
     color: var(--cyan);
     padding: 1px 8px;
     border-radius: var(--radius-lg);
@@ -1994,7 +1999,8 @@ footer a:hover { text-decoration: underline; }
 }
 @media (max-width: 600px) {
     .dataset-stats-strip { padding: 4px 14px; font-size: 0.6875rem; gap: 6px; }
-    .dataset-stats-strip .dataset-download-btn { padding: 5px 12px; font-size: 0.8125rem; }
+    .dataset-stats-strip .dataset-download-btn,
+    .dataset-stats-strip .dataset-composites-btn { padding: 5px 12px; font-size: 0.8125rem; }
 }
 
 /* ── Mobile nav: hamburger menu ──────────────────────────── */

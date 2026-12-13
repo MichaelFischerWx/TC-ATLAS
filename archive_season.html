@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tc_radar_styles.css?v=20261119dl1">
+<link rel="stylesheet" href="tc_radar_styles.css?v=20261213b">
 <style>
   /* Site palette (mirrors tc_radar_styles.css); theme.js sets data-theme="dark" from the user's site-wide choice */
   :root { --bg:#ffffff; --surface:#f7f8fa; --surface-raised:#ffffff; --border:rgba(15,22,35,.08); --text:#0f1623; --muted:#5b6573; --um-green:#005030; --um-orange:#F47321; --panel:rgba(255,255,255,.88); --ctl:#eef1f5; --ctl-border:rgba(15,22,35,.12); }
@@ -155,7 +155,7 @@
   <div id="note"></div>
 </div>
 <div id="legend" class="hud">
-  <div class="row"><i style="background:#60a5fa"></i>TD/TS <i style="background:#fbbf24;margin-left:6px"></i>Cat 1&ndash;2 <i style="background:#f87171;margin-left:6px"></i>Cat 3 <i style="background:#ef4444;margin-left:6px"></i>Cat 4 <i style="background:#c084fc;margin-left:6px"></i>Cat 5 <span class="sep">|</span> <span style="color:#fde68a">kt</span> best track <span class="sep">|</span> <span style="color:#7dd3fc">G</span> GHOST</div>
+  <div class="row"><i style="background:#60a5fa"></i>TD <i style="background:#34d399;margin-left:6px"></i>TS <i style="background:#fbbf24;margin-left:6px"></i>Cat 1 <i style="background:#fb923c;margin-left:6px"></i>2 <i style="background:#ef4444;margin-left:6px"></i>3 <i style="background:#c430a0;margin-left:6px"></i>4 <i style="background:#8b5cf6;margin-left:6px"></i>5 <span class="sep">|</span> <span style="color:#fde68a">kt</span> best track <span class="sep">|</span> <span style="color:#7dd3fc">G</span> GHOST</div>
   <div class="row">Dashed circle: 300 km locator, not a wind radius. Click a storm to lock on.</div>
   <div class="row">IR: NASA GES DISC MergIR (1998+) &middot; NOAA NCEI GridSat-B1 (1980&ndash;97, gap fill) &middot; <a href="about.html#data-credits" style="color:var(--um-green)">credits &amp; citations</a></div>
 </div>
@@ -242,7 +242,7 @@
   function fmt(ts) { return ts.slice(0,4) + '-' + ts.slice(4,6) + '-' + ts.slice(6,8) + ' ' + ts.slice(8,10) + (narrow ? 'Z' : ':00 UTC'); }
   function tsMs(ts) { return Date.UTC(+ts.slice(0,4), +ts.slice(4,6) - 1, +ts.slice(6,8), +ts.slice(8,10)); }
   function isoMs(iso) { return Date.parse(iso + (iso.length === 16 ? ':00Z' : 'Z')); }
-  function catColor(v) { if (v == null) return '#9ca3af'; if (v < 64) return '#60a5fa'; if (v < 96) return '#fbbf24'; if (v < 113) return '#f87171'; if (v < 137) return '#ef4444'; return '#c084fc'; }
+  function catColor(v) { if (v == null) return '#9ca3af'; if (v < 34) return '#60a5fa'; if (v < 64) return '#34d399'; if (v < 83) return '#fbbf24'; if (v < 96) return '#fb923c'; if (v < 113) return '#ef4444'; if (v < 137) return '#c430a0'; return '#8b5cf6'; }
   function lru(store, order, k, v, max) { store[k] = v; order.push(k); while (order.length > max) { var o = order.shift(); if (o !== k && store[o]) { if (store[o].url) URL.revokeObjectURL(store[o].url); delete store[o]; } } }
 
   function decode(ts) {

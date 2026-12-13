@@ -6934,13 +6934,13 @@
     // operational forecasters expect.
     function _evoIntensityColor(w) {
         if (w == null)        return '#94a3b8';   // unknown intensity
-        if (w < 34)           return '#5eead4';   // tropical depression
-        if (w < 64)           return '#22c55e';   // tropical storm
+        if (w < 34)           return '#60a5fa';   // tropical depression
+        if (w < 64)           return '#34d399';   // tropical storm
         if (w < 83)           return '#fbbf24';   // Cat 1
-        if (w < 96)           return '#f97316';   // Cat 2
+        if (w < 96)           return '#fb923c';   // Cat 2
         if (w < 113)          return '#ef4444';   // Cat 3
-        if (w < 137)          return '#dc2626';   // Cat 4
-        return '#7f1d1d';                         // Cat 5
+        if (w < 137)          return '#c430a0';   // Cat 4
+        return '#8b5cf6';                         // Cat 5
     }
     function _evoIntensitySize(w) {
         if (w == null) return 4;

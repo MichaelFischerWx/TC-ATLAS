@@ -2862,7 +2862,9 @@ input[type="range"].ga-range::-moz-range-thumb {
 .ga-beta-chip {
     font-size: 0.625rem; font-weight: 600; letter-spacing: .06em;
     padding: 1px 5px; border-radius: var(--radius-pill); margin-left: 5px;
-    background: #f43f5e; color: #fff; vertical-align: 1.5px;
+    /* The amber of the Monitor's EXPERIMENTAL badge: a research product,
+       not an error (the chip was alert red). */
+    background: #b45309; color: #fff7ed; vertical-align: 1.5px;
 }
 /* ── toolbar: one row ── */
 .gra-toolbar {
