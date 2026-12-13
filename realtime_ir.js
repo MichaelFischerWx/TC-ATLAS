@@ -671,7 +671,7 @@
     // Saffir-Simpson color palette (matches global_archive.js)
     var SS_COLORS = {
         TD: '#60a5fa', TS: '#34d399', C1: '#fbbf24',
-        C2: '#fb923c', C3: '#f87171', C4: '#ef4444', C5: '#dc2626'
+        C2: '#fb923c', C3: '#ef4444', C4: '#c430a0', C5: '#8b5cf6'
     };
 
     // ── GA4 helper ──────────────────────────────────────────────

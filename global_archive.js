@@ -1742,9 +1742,12 @@ function seasonLabel(s) {
     return String(y);
 }
 
+// The site's Saffir-Simpson colours, the same on every page (and the scale
+// the Monitor's forecast tracks already used): red, magenta and violet for
+// Cat 3, 4 and 5, which three near-identical reds could not tell apart.
 var SS_COLORS = {
     TD: '#60a5fa', TS: '#34d399', C1: '#fbbf24',
-    C2: '#fb923c', C3: '#f87171', C4: '#ef4444', C5: '#dc2626',
+    C2: '#fb923c', C3: '#ef4444', C4: '#c430a0', C5: '#8b5cf6',
     UN: '#6b7280'
 };
 
@@ -1754,9 +1757,9 @@ function getIntensityColor(vmax) {
     if (vmax < 64) return '#34d399';
     if (vmax < 83) return '#fbbf24';
     if (vmax < 96) return '#fb923c';
-    if (vmax < 113) return '#f87171';
-    if (vmax < 137) return '#ef4444';
-    return '#dc2626';
+    if (vmax < 113) return '#ef4444';
+    if (vmax < 137) return '#c430a0';
+    return '#8b5cf6';
 }
 
 // Saffir-Simpson scale description reused for category-badge tooltips.

@@ -91,7 +91,7 @@
     <!-- The main bundle + map engine live at the bottom of a ~240 KB
          document; preload makes them discoverable from byte 0. Tokens MUST
          match the script tags below or the browser downloads both. -->
-    <link rel="preload" as="script" href="realtime_ir.js?v=20261209wl1">
+    <link rel="preload" as="script" href="realtime_ir.js?v=20261213a">
     <link rel="preload" as="script" href="assets/vendor/maplibre5/maplibre-gl.js?v=5.24.0">
 
     <!-- Cache version token. Script/CSS tags below carry a STATIC ?v= so
@@ -975,9 +975,9 @@
         <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#34d399;"></span> TS (34&ndash;63 kt)</div>
         <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#fbbf24;"></span> Cat 1 (64&ndash;82 kt)</div>
         <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#fb923c;"></span> Cat 2 (83&ndash;95 kt)</div>
-        <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#f87171;"></span> Cat 3 (96&ndash;112 kt)</div>
-        <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#ef4444;"></span> Cat 4 (113&ndash;136 kt)</div>
-        <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#dc2626;"></span> Cat 5 (137+ kt)</div>
+        <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#ef4444;"></span> Cat 3 (96&ndash;112 kt)</div>
+        <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#c430a0;"></span> Cat 4 (113&ndash;136 kt)</div>
+        <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#8b5cf6;"></span> Cat 5 (137+ kt)</div>
         <div class="ir-legend-row"><span class="ir-legend-dot" style="background:#64748b;"></span> Invest, post-tropical, potential TC</div>
     </div>
 
@@ -2911,7 +2911,7 @@
     <script defer src="tc_dm_analytics.js?v=20261007wr"></script>
     <script defer src="pardig_total.js?v=20261203rt1"></script>
     <script defer src="realtime_ir_dm.js?v=20261114cr1"></script>
-    <script defer src="realtime_ir.js?v=20261209wl1"></script>
+    <script defer src="realtime_ir.js?v=20261213a"></script>
     <script defer src="vol3d.js?v=20260930v5"></script>
     <!-- satellite.js stays EAGER: the map view's storm-card diagnostics render
          through its window._satDiag / _satIRColormaps exports. skewt.js stays
@@ -2919,7 +2919,7 @@
          subseasonal / seasonal tab modules (~1 MB combined) lazy-load on first
          tab activation — see _lazyViewMods in the tab controller below. -->
     <script defer src="coast_tiles.js?v=20261111c1"></script>
-    <script defer src="satellite.js?v=20261111c1"></script>
+    <script defer src="satellite.js?v=20261213a"></script>
 
     <script>
     /* Tab switching between Map, Satellite, Subseasonal, and Seasonal views */
@@ -3017,7 +3017,7 @@
            on every page visit. Scripts inject with async=false so multi-file
            lists execute in order; a failed load is dropped from the memo so
            the next tab click retries. */
-        var _LAZY_ASSET_V = '?v=20261211img1';
+        var _LAZY_ASSET_V = '?v=20261213a';
         var _lazyViewMods = {
             recon:       { js: ['plotly_dark.js', 'tdr_view.js', 'recon_eye.js', 'realtime_tdr.js'] },
             subseasonal: { js: ['subseasonal_clock.js', 'realtime_subseasonal.js'] },

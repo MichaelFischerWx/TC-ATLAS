@@ -314,9 +314,9 @@ function intensityCat(w) {
     if (w < 64)  return { label: 'TS',    color: '#34d399' };
     if (w < 83)  return { label: 'Cat 1', color: '#fbbf24' };
     if (w < 96)  return { label: 'Cat 2', color: '#fb923c' };
-    if (w < 113) return { label: 'Cat 3', color: '#f87171' };
-    if (w < 137) return { label: 'Cat 4', color: '#ef4444' };
-    return { label: 'Cat 5', color: '#dc2626' };
+    if (w < 113) return { label: 'Cat 3', color: '#ef4444' };
+    if (w < 137) return { label: 'Cat 4', color: '#c430a0' };
+    return { label: 'Cat 5', color: '#8b5cf6' };
 }
 
 function fmtFixDate(t) {

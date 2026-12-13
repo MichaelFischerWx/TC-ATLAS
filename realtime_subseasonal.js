@@ -1395,13 +1395,13 @@
         var name = storm.name || storm.atcf_id;
         var ssColor = function (v) {
             if (v == null) return '#888';
-            if (v < 34)  return '#5dadec';   // TD
-            if (v < 64)  return '#06d6a0';   // TS
+            if (v < 34)  return '#60a5fa';   // TD
+            if (v < 64)  return '#34d399';   // TS
             if (v < 83)  return '#fbbf24';   // Cat 1
-            if (v < 96)  return '#f97316';   // Cat 2
+            if (v < 96)  return '#fb923c';   // Cat 2
             if (v < 113) return '#ef4444';   // Cat 3
-            if (v < 137) return '#c026d3';   // Cat 4
-            return '#7c3aed';                // Cat 5
+            if (v < 137) return '#c430a0';   // Cat 4
+            return '#8b5cf6';                // Cat 5
         };
         var colors = vmaxs.map(ssColor);
         var hover = xs.map(function (_, i) {

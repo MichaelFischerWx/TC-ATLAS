@@ -58,7 +58,7 @@ var BASIN_COLORS = {
 // ── Saffir-Simpson helpers ──────────────────────────────────────
 var SS_COLORS = {
     TD: '#60a5fa', TS: '#34d399', C1: '#fbbf24',
-    C2: '#fb923c', C3: '#f87171', C4: '#ef4444', C5: '#dc2626',
+    C2: '#fb923c', C3: '#ef4444', C4: '#c430a0', C5: '#8b5cf6',
     UN: '#6b7280'
 };
 
@@ -68,9 +68,9 @@ function getIntensityColor(vmax) {
     if (vmax < 64) return '#34d399';
     if (vmax < 83) return '#fbbf24';
     if (vmax < 96) return '#fb923c';
-    if (vmax < 113) return '#f87171';
-    if (vmax < 137) return '#ef4444';
-    return '#dc2626';
+    if (vmax < 113) return '#ef4444';
+    if (vmax < 137) return '#c430a0';
+    return '#8b5cf6';
 }
 
 function getIntensityCategory(vmax) {

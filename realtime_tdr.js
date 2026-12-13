@@ -5501,9 +5501,9 @@ function _rtWindMarker() { return _rtMaxMarkerEnabled && rtIsWindVariable((docum
         if (wspd_ms < 33.0) return '#34d399';  // TS
         if (wspd_ms < 43.0) return '#fbbf24';  // Cat 1
         if (wspd_ms < 49.5) return '#fb923c';  // Cat 2
-        if (wspd_ms < 58.0) return '#f87171';  // Cat 3
-        if (wspd_ms < 70.5) return '#ef4444';  // Cat 4
-        return '#dc2626';                       // Cat 5
+        if (wspd_ms < 58.0) return '#ef4444';  // Cat 3
+        if (wspd_ms < 70.5) return '#c430a0';  // Cat 4
+        return '#8b5cf6';                       // Cat 5
     }
     function _rtWindCategory(wspd_ms) {
         if (wspd_ms == null || isNaN(wspd_ms)) return '';
@@ -7999,9 +7999,9 @@ function _rtWindMarker() { return _rtMaxMarkerEnabled && rtIsWindVariable((docum
         if (wspd < 33.0) return '#34d399';    // TS
         if (wspd < 43.0) return '#fbbf24';    // Cat 1
         if (wspd < 49.5) return '#fb923c';    // Cat 2
-        if (wspd < 58.0) return '#f87171';    // Cat 3
-        if (wspd < 70.5) return '#ef4444';    // Cat 4
-        return '#dc2626';                      // Cat 5
+        if (wspd < 58.0) return '#ef4444';    // Cat 3
+        if (wspd < 70.5) return '#c430a0';    // Cat 4
+        return '#8b5cf6';                      // Cat 5
     }
 
     // ── Generic colour interpolation for non-wind variables ──

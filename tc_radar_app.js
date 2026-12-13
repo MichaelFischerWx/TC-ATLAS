@@ -6282,9 +6282,9 @@ fetch('tc_radar_metadata_v4.json?v=' + TCR_DATA_TOKEN)
                     '<div class="legend-item"><div class="legend-color" style="background:#34d399"></div><span>TS</span></div>' +
                     '<div class="legend-item"><div class="legend-color" style="background:#fbbf24"></div><span>C1</span></div>' +
                     '<div class="legend-item"><div class="legend-color" style="background:#fb923c"></div><span>C2</span></div>' +
-                    '<div class="legend-item"><div class="legend-color" style="background:#f87171"></div><span>C3</span></div>' +
-                    '<div class="legend-item"><div class="legend-color" style="background:#ef4444"></div><span>C4</span></div>' +
-                    '<div class="legend-item"><div class="legend-color" style="background:#dc2626"></div><span>C5</span></div>' +
+                    '<div class="legend-item"><div class="legend-color" style="background:#ef4444"></div><span>C3</span></div>' +
+                    '<div class="legend-item"><div class="legend-color" style="background:#c430a0"></div><span>C4</span></div>' +
+                    '<div class="legend-item"><div class="legend-color" style="background:#8b5cf6"></div><span>C5</span></div>' +
                 '</div>';
             L.DomEvent.disableClickPropagation(div);
             return div;
@@ -6518,9 +6518,9 @@ var _archFdeckTraceCount = 0;
 // Saffir-Simpson intensity color for a given wind speed (kt)
 function _getSSColor(w) {
     if (w == null) return '#64748b';
-    if (w >= 137) return '#dc2626';
-    if (w >= 113) return '#ef4444';
-    if (w >= 96)  return '#f87171';
+    if (w >= 137) return '#8b5cf6';
+    if (w >= 113) return '#c430a0';
+    if (w >= 96)  return '#ef4444';
     if (w >= 83)  return '#fb923c';
     if (w >= 64)  return '#fbbf24';
     if (w >= 34)  return '#34d399';

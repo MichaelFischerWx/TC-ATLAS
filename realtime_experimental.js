@@ -344,8 +344,8 @@
     /* Saffir-Simpson palette + classifier — same values as realtime_ir.js /
        global_archive.js so category colors read identically site-wide. */
     var SS_COLORS = { TD: '#60a5fa', TS: '#34d399', C1: '#fbbf24',
-                      C2: '#fb923c', C3: '#f87171', C4: '#ef4444',
-                      C5: '#dc2626' };
+                      C2: '#fb923c', C3: '#ef4444', C4: '#c430a0',
+                      C5: '#8b5cf6' };
     var SS_BANDS = [
         { k: 'TS', lo: 34,  hi: 64 },  { k: 'C1', lo: 64,  hi: 83 },
         { k: 'C2', lo: 83,  hi: 96 },  { k: 'C3', lo: 96,  hi: 113 },
