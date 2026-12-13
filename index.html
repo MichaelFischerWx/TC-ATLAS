@@ -339,6 +339,7 @@
         .live-empty { grid-column: 1 / -1; padding: 28px 20px; border: 1px dashed var(--border-light); border-radius: 12px; color: var(--text-dim); text-align: center; }
         .live-empty a { color: var(--um-green); font-weight: 600; text-decoration: none; }
         .live-empty a:hover { text-decoration: underline; }
+        .storm-tile-sat { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(10,14,20,0.6); color: #d5dbe6; font-size: 0.6875rem; line-height: 1.5; pointer-events: none; }
         .storm-tile-img.no-img::after { content: 'No satellite image yet'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 12px; color: #8a93a3; font-size: 0.75rem; text-align: center; }
 
         /* ── Explore + examples ───────────────────────── */
@@ -697,6 +698,173 @@
         })();
         function remember(n) { try { localStorage.setItem(COUNT_KEY, String(n)); } catch (e) {} }
 
+        // ── Picture for a storm in Meteosat-9's sector ────────────────────
+        // The per-storm ir-frame.jpg is rendered from GOES or Himawari only,
+        // which see Africa and the western Indian Ocean at the edge of their
+        // disk or not at all. The Monitor's global mosaic does carry
+        // Meteosat-9 there, so for those storms the tile is cut from the
+        // mosaic's own tiles (as the Monitor's storm card is) and coloured
+        // with the same table. Anything missing falls back to ir-frame.jpg.
+        var MOSAIC = 'https://cdn.tcatlas.org/mosaic-v3/ir';
+        var SAT_SUBLON = { east: -75.2, west: -137.2, hima: 140.7, met9: 45.5 };
+        function nadirSat(lat, lon) {
+            var best = null, bestC = -2;
+            Object.keys(SAT_SUBLON).forEach(function (k) {
+                var c = Math.cos((lon - SAT_SUBLON[k]) * Math.PI / 180);
+                if (c > bestC) { bestC = c; best = k; }
+            });
+            return best;
+        }
+        // Brightness temperature (K) to colour: the site's IR table
+        // (satellite_ir._IR_TB_STOPS / IR_COLORMAPS['claude-ir']).
+        var IR_STOPS = [[310,12,12,22],[293,70,70,82],[283,120,120,132],[273,180,180,192],
+            [263,216,218,228],[253,140,210,220],[248,68,180,196],[243,32,148,166],
+            [238,40,178,116],[233,96,208,68],[228,192,220,40],[223,238,196,48],
+            [218,228,132,48],[213,214,78,56],[208,180,36,68],[203,196,48,156],
+            [198,168,64,200],[193,120,48,180],[190,64,24,140],[187,40,60,196],
+            [184,76,116,236],[181,136,164,250],[176,152,168,248],[170,255,255,255]];
+        function irLut(range) {            // tile value 1..255 spans range[1]..range[0] K; 0 = no data
+            var lut = new Uint8Array(256 * 4), T = IR_STOPS;
+            for (var i = 1; i < 256; i++) {
+                var tb = range[1] - (i / 255) * (range[1] - range[0]);
+                tb = Math.max(T[T.length - 1][0], Math.min(T[0][0], tb));
+                var k = 0;
+                while (k < T.length - 2 && tb < T[k + 1][0]) k++;
+                var f = (T[k][0] - tb) / (T[k][0] - T[k + 1][0]);
+                for (var c = 0; c < 3; c++) lut[i * 4 + c] = Math.round(T[k][c + 1] + f * (T[k + 1][c + 1] - T[k][c + 1]));
+                lut[i * 4 + 3] = 255;
+            }
+            return lut;
+        }
+        function getJson(url, opts) {
+            return fetch(url, opts || {}).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
+                return r.json();
+            });
+        }
+        var mosaicManifest = null, packNoRange = false;
+        // One tile as an <img>, or null when it is absent or unreadable.
+        // entry = [offset, length] in the frame's pack; null = a plain tile file.
+        function mosaicTile(url, entry) {
+            if (entry && packNoRange) return Promise.resolve(null);
+            var ctl = entry && window.AbortController ? new AbortController() : null;
+            var req = entry
+                ? fetch(url, { headers: { Range: 'bytes=' + entry[0] + '-' + (entry[0] + entry[1] - 1) },
+                               signal: ctl ? ctl.signal : undefined })
+                : fetch(url);
+            return req.then(function (r) {
+                if (entry && r.status !== 206) {
+                    // A pack answered whole (no range support) is far too big
+                    // to take for one tile: drop it and stop asking.
+                    if (r.ok) packNoRange = true;
+                    if (ctl) ctl.abort();
+                    return null;
+                }
+                return r.ok ? r.arrayBuffer() : null;
+            }).then(function (ab) {
+                if (!ab || ab.byteLength < 8) return null;
+                var sig = new Uint8Array(ab, 0, 4);
+                if (sig[0] !== 0x89 || sig[1] !== 0x50 || sig[2] !== 0x4E || sig[3] !== 0x47) return null;
+                return new Promise(function (res) {
+                    var u = URL.createObjectURL(new Blob([ab], { type: 'image/png' }));
+                    var im = new Image();
+                    im.onload = function () { URL.revokeObjectURL(u); res(im); };
+                    im.onerror = function () { URL.revokeObjectURL(u); res(null); };
+                    im.src = u;
+                });
+            }).catch(function () { return null; });
+        }
+        // Resolves to a blob: URL of a 20°-wide picture centred on (lat, lon),
+        // or rejects when the mosaic can't supply one.
+        function mosaicCutout(lat, lon) {
+            mosaicManifest = mosaicManifest || getJson(MOSAIC + '/frames.json', { cache: 'no-store' });
+            return mosaicManifest.then(function (man) {
+                // Newest frame that Meteosat-9 made it into (its fetch can miss a cycle).
+                var frames = man.frames || [], sats = man.frame_sats || {}, ts = null;
+                for (var i = frames.length - 1; i >= Math.max(0, frames.length - 6) && !ts; i--) {
+                    if ((sats[frames[i]] || []).indexOf('met9') >= 0) ts = frames[i];
+                }
+                if (!ts) throw new Error('no recent Meteosat-9 frame');
+                var base = MOSAIC + '/' + ts;
+                var packed = (man.pack_frames || []).indexOf(ts) >= 0;
+                var range = (man.ir_trange || {})[ts] || [190, 310];
+                return (packed ? getJson(base + '/index.json') : Promise.resolve(null)).then(function (ix) {
+                    if (packed && !(ix && ix.tiles)) throw new Error('no tile index');
+                    // A square in Web Mercator (the tiles' own projection), 20° of longitude wide.
+                    var Y = function (la) { return (1 - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / Math.PI) / 2; };
+                    var span = 20 / 360, x0 = (lon + 180) / 360 - span / 2, y0 = Y(lat) - span / 2;
+                    var S = 512 * 32;                         // world width in pixels at zoom 5
+                    var W = Math.round(span * S);
+                    var cv = document.createElement('canvas');
+                    cv.width = cv.height = W;
+                    var ctx = cv.getContext('2d', { willReadFrequently: true });
+                    ctx.imageSmoothingEnabled = false;        // the pixels are indices, not colours
+                    function level(z, index) {
+                        var n = Math.pow(2, z), jobs = [];
+                        var txA = Math.floor(x0 * n), txB = Math.floor((x0 + span) * n - 1e-9);
+                        var tyA = Math.max(0, Math.floor(y0 * n)), tyB = Math.min(n - 1, Math.floor((y0 + span) * n - 1e-9));
+                        for (var tx = txA; tx <= txB; tx++) {
+                            for (var ty = tyA; ty <= tyB; ty++) {
+                                var key = z + '/' + (((tx % n) + n) % n) + '/' + ty, entry = null;
+                                if (index) {
+                                    entry = index.tiles && index.tiles[key];
+                                    if (!entry) continue;
+                                }
+                                jobs.push((function (tx, ty) {
+                                    var url = index ? base + '/' + (index.pack || 'pack.bin') : base + '/' + key + '.png';
+                                    return mosaicTile(url, entry).then(function (im) {
+                                        return im && { im: im, x: (tx / n - x0) * S, y: (ty / n - y0) * S, size: S / n };
+                                    });
+                                })(tx, ty));
+                            }
+                        }
+                        return Promise.all(jobs).then(function (t) { return t.filter(Boolean); });
+                    }
+                    function draw(tiles) { tiles.forEach(function (t) { ctx.drawImage(t.im, t.x, t.y, t.size, t.size); }); }
+                    // Zoom 4 covers the globe; zoom 5 and 6 sharpen the storm's own
+                    // sector. Zoom 5 sits either in the frame's index or in a
+                    // second one it points to.
+                    function level5() {
+                        return level(5, ix).then(function (t) {
+                            if (t.length || !(ix && ix.z5)) return t;
+                            return getJson(base + '/' + ix.z5).then(function (ix5) { return level(5, ix5); },
+                                                                    function () { return []; });
+                        });
+                    }
+                    return Promise.all([level(4, ix), level5()]).then(function (lv) {
+                        draw(lv[0]); draw(lv[1]);
+                        return lv[1].length ? null : level(6, ix).then(draw);
+                    }).then(function () {
+                        var id = ctx.getImageData(0, 0, W, W), d = id.data, lut = irLut(range), seen = 0;
+                        for (var p = 0; p < d.length; p += 4) {
+                            var v = d[p + 3] ? d[p] : 0;
+                            if (v) seen++;
+                            d[p] = lut[v * 4]; d[p + 1] = lut[v * 4 + 1]; d[p + 2] = lut[v * 4 + 2]; d[p + 3] = lut[v * 4 + 3];
+                        }
+                        if (seen < 0.6 * W * W) throw new Error('mosaic has too little data here');
+                        ctx.putImageData(id, 0, 0);
+                        // Flatten onto the tile's own background for the JPEG.
+                        var out = document.createElement('canvas');
+                        out.width = out.height = W;
+                        var octx = out.getContext('2d');
+                        octx.fillStyle = '#0a0e14';
+                        octx.fillRect(0, 0, W, W);
+                        octx.drawImage(cv, 0, 0);
+                        return new Promise(function (res, rej) {
+                            out.toBlob(function (b) { b ? res(URL.createObjectURL(b)) : rej(new Error('no blob')); },
+                                       'image/jpeg', 0.88);
+                        });
+                    });
+                });
+            });
+        }
+        function withTimeout(p, ms) {
+            return new Promise(function (res, rej) {
+                var t = setTimeout(function () { rej(new Error('timed out')); }, ms);
+                p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+            });
+        }
+
         function tileHtml(s, newestMs) {
             var atcf = String(s.atcf_id || '');
             var name = s.name || 'Unnamed';
@@ -707,11 +875,16 @@
             var color = invest || isNonTC(s) ? INVEST_COLOR : (CAT_COLOR[cat] || INVEST_COLOR);
             var known = /^[A-Za-z]{2}\d{6}$/.test(atcf);
             var href = known ? 'realtime_ir.html#storm=' + encodeURIComponent(atcf) : 'realtime_ir.html';
-            var img = known
-                ? '<img src="' + API_BASE + '/ir-monitor/storm/' + encodeURIComponent(atcf) +
-                  '/ir-frame.jpg?frame_index=-1&amp;interval_min=30&amp;lookback_hours=6"' +
-                  ' alt="" loading="lazy" decoding="async">'
-                : '';
+            var jpg = API_BASE + '/ir-monitor/storm/' + encodeURIComponent(atcf) +
+                '/ir-frame.jpg?frame_index=-1&amp;interval_min=30&amp;lookback_hours=6';
+            var lat = Number(s.lat), lon = Number(s.lon);
+            // A storm Meteosat-9 sees best gets its picture from the mosaic
+            // (set in render); ir-frame.jpg is then the fallback.
+            var met9 = known && s.lat != null && s.lon != null && !isNaN(lat) && !isNaN(lon) &&
+                Math.abs(lat) < 60 && nadirSat(lat, lon) === 'met9';
+            var img = !known ? ''
+                : met9 ? '<img data-jpg="' + jpg + '" data-lat="' + lat + '" data-lon="' + lon + '" alt="" decoding="async">'
+                : '<img src="' + jpg + '" alt="" loading="lazy" decoding="async">';
             var intensity = [
                 s.vmax_kt != null ? Math.round(s.vmax_kt) + ' kt' : '',
                 s.mslp_hpa != null ? Math.round(s.mslp_hpa) + ' hPa' : ''
@@ -800,6 +973,21 @@
                     img.parentNode.classList.add('no-img');
                     img.remove();
                 });
+                var jpg = img.getAttribute('data-jpg');
+                if (!jpg) return;
+                var canDraw = window.Promise && window.URL && URL.createObjectURL && HTMLCanvasElement.prototype.toBlob;
+                (canDraw ? withTimeout(mosaicCutout(+img.getAttribute('data-lat'), +img.getAttribute('data-lon')), 12000)
+                         : Promise.reject(new Error('unsupported')))
+                    .then(function (url) {
+                        img.src = url;
+                        var credit = document.createElement('span');
+                        credit.className = 'storm-tile-sat';
+                        credit.textContent = 'Meteosat-9 \u00a9 EUMETSAT';
+                        img.parentNode.appendChild(credit);
+                    }, function (e) {
+                        img.src = jpg;
+                        try { console.warn('[TC-ATLAS] Meteosat-9 picture unavailable, using ir-frame.jpg:', e); } catch (x) {}
+                    });
             });
         }
 
