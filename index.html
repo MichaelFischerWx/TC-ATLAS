@@ -197,19 +197,60 @@
         .nav-hamburger { display: none; background: none; border: 1px solid var(--border-light); color: var(--slate); font-size: 1.25rem; padding: 4px 10px; border-radius: 6px; cursor: pointer; line-height: 1; min-height: 36px; }
         .nav-hamburger.open { color: var(--text); background: rgba(15,22,35,0.06); }
 
-        /* ── Hero: one headline and one sentence, on the page's left edge ── */
-        /* The top bar already carries the logo and name, so the hero says
-           what the site is rather than repeating them. */
-        .hero { max-width: 1200px; margin: 0 auto; padding: 2.25rem 24px 1.75rem; }
-        .hero-title { margin: 0 0 0.5rem; font-size: clamp(1.5rem, 4.6vw, 2rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--text); }
-        .hero-desc { margin: 0; max-width: 720px; font-size: 1.0625rem; line-height: 1.6; color: var(--slate); }
+        /* ── Hero section ────────────────────────────────── */
+        .hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            text-align: center;
+            padding: 3.25rem 24px 2.25rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-lockup {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1.1rem;
+            margin-bottom: 1rem;
+        }
+        .hero-icon {
+            width: 76px;
+            height: 76px;
+            border-radius: 14px;
+            margin: 0;
+            flex-shrink: 0;
+        }
+        .hero-title {
+            font-size: clamp(2rem, 9vw, 4rem);
+            font-weight: 600;
+            letter-spacing: -0.035em;
+            margin: 0;
+            color: var(--text);
+            line-height: 1;
+        }
+        .hero-subtitle {
+            font-size: 1rem;
+            color: var(--text-dim);
+            max-width: 650px;
+            margin: 0 auto 1rem auto;
+            font-weight: 400;
+        }
+        .hero-desc {
+            font-size: 1rem;
+            color: var(--text-dim);
+            max-width: 700px;
+            margin: 0 auto;
+            line-height: 1.8;
+        }
 
         /* ── Footer ──────────────────────────────────────── */
         footer { text-align: center; padding: 2rem; font-size: 0.75rem; color: var(--text-dim); border-top: 1px solid var(--border); }
         footer a { color: var(--blue); text-decoration: none; }
         footer a:hover { text-decoration: underline; }
         .footer-line { margin-top: 6px; }
-        .footer-name { color: var(--slate); }
+        .footer-line:first-child { margin-top: 0; }
         .footer-disclaimer { max-width: 700px; margin: 12px auto 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.72rem; line-height: 1.5; }
         @media (max-width: 480px) {
             footer { padding: 1.5rem 16px; font-size: 0.8125rem; }
@@ -343,7 +384,9 @@
             .tool-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 768px) {
-            .hero { padding: 1.75rem 16px 1.5rem; }
+            .hero-lockup { gap: 0.7rem; }
+            .hero-icon { width: 52px; height: 52px; border-radius: 10px; }
+            .hero { padding: 2.25rem 16px 2rem; }
             .hero-desc { font-size: 1rem; }
             .topbar-inner { padding: 0 16px; gap: 8px; }
             .nav-full { display: none !important; }
@@ -436,8 +479,13 @@
     <!-- ── Hero ──────────────────────────────────────────── -->
     <main id="main">
     <section class="hero">
-        <h1 class="hero-title">Tropical cyclone structure, live and archived</h1>
-        <p class="hero-desc">Every active storm worldwide, plus airborne radar, reconnaissance and best-track archives back to 1842.</p>
+        <div class="hero-lockup">
+            <img src="tc-atlas-favicon-192.png?v=20261009p1a" alt="" class="hero-icon" aria-hidden="true" width="76" height="76">
+            <h1 class="hero-title">TC-ATLAS</h1>
+        </div>
+        <p class="hero-subtitle">Tropical Cyclone Analysis Tool for Live and Archived Structure</p>
+        <p class="hero-desc">Live monitoring of every active tropical cyclone, with airborne radar, reconnaissance and best-track archives for studying storm structure.</p>
+
     </section>
 
     <!-- ── Active storms: live tiles that open the Real-Time Monitor ── -->
@@ -520,7 +568,6 @@
     </main>
 
     <footer>
-        <div class="footer-name">TC-ATLAS: Tropical Cyclone Analysis Tool for Live and Archived Structure</div>
         <div class="footer-line"><a href="about.html">About</a> &middot; <a href="changelog.html">Updates</a> &middot; <a href="about.html#cite">How to cite</a> &middot; <a href="about.html#contact">Contact</a></div>
         <div class="footer-line">Created by Michael S. Fischer &middot; University of Miami, in collaboration with NOAA&rsquo;s Hurricane Research Division</div>
         <div class="footer-line">Built with assistance from <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> (Anthropic)</div>
