@@ -1742,7 +1742,7 @@ function seasonLabel(s) {
     return String(y);
 }
 
-// The site's Saffir-Simpson colours, the same on every page (and the scale
+// The site's Saffir-Simpson colors, the same on every page (and the scale
 // the Monitor's forecast tracks already used): red, magenta and violet for
 // Cat 3, 4 and 5, which three near-identical reds could not tell apart.
 var SS_COLORS = {

@@ -251,7 +251,7 @@
         footer a:hover { text-decoration: underline; }
         .footer-line { margin-top: 6px; }
         .footer-line:first-child { margin-top: 0; }
-        .footer-disclaimer { max-width: 700px; margin: 12px auto 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.72rem; line-height: 1.5; }
+        .footer-disclaimer { max-width: 700px; margin: 12px auto 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.6875rem; line-height: 1.5; }
         @media (max-width: 480px) {
             footer { padding: 1.5rem 16px; font-size: 0.8125rem; }
         }
@@ -313,7 +313,7 @@
         .is-wide .storm-tile-img img { transform: none; }
         .is-wide .storm-tile-body { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 14px 16px 16px; }
         .is-wide .storm-tile-name { flex: 1 1 auto; font-size: 1.125rem; }
-        .is-wide .storm-tile-int { flex: 0 0 auto; font-size: 0.9375rem; }
+        .is-wide .storm-tile-int { flex: 0 0 auto; font-size: 1rem; }
         .is-wide .storm-tile-meta { flex: 1 0 100%; font-size: 0.8125rem; }
         .is-wide .storm-tile-more { display: inline; }
         /* One storm: the picture beside its details. */
@@ -327,7 +327,7 @@
             .storm-tiles[data-n="1"] .storm-tile-more { display: block; }
             .storm-tiles[data-n="1"] .storm-tile-more > span { display: block; }
             .storm-tiles[data-n="1"] .storm-tile-more .sep { display: none; }
-            .storm-tiles[data-n="1"] .storm-tile-open { display: block; margin-top: 10px; color: var(--um-green); font-size: 0.9375rem; font-weight: 600; }
+            .storm-tiles[data-n="1"] .storm-tile-open { display: block; margin-top: 10px; color: var(--um-green); font-size: 0.875rem; font-weight: 600; }
         }
         /* Same boxes as a real tile (square image + three text lines), so the
            grid keeps its height when the storms arrive. */
@@ -703,7 +703,7 @@
         // which see Africa and the western Indian Ocean at the edge of their
         // disk or not at all. The Monitor's global mosaic does carry
         // Meteosat-9 there, so for those storms the tile is cut from the
-        // mosaic's own tiles (as the Monitor's storm card is) and coloured
+        // mosaic's own tiles (as the Monitor's storm card is) and colored
         // with the same table. Anything missing falls back to ir-frame.jpg.
         var MOSAIC = 'https://cdn.tcatlas.org/mosaic-v3/ir';
         var SAT_SUBLON = { east: -75.2, west: -137.2, hima: 140.7, met9: 45.5 };
@@ -715,7 +715,7 @@
             });
             return best;
         }
-        // Brightness temperature (K) to colour: the site's IR table
+        // Brightness temperature (K) to color: the site's IR table
         // (satellite_ir._IR_TB_STOPS / IR_COLORMAPS['claude-ir']).
         var IR_STOPS = [[310,12,12,22],[293,70,70,82],[283,120,120,132],[273,180,180,192],
             [263,216,218,228],[253,140,210,220],[248,68,180,196],[243,32,148,166],
@@ -774,7 +774,7 @@
                 });
             }).catch(function () { return null; });
         }
-        // Resolves to a blob: URL of a 20°-wide picture centred on (lat, lon),
+        // Resolves to a blob: URL of a 20°-wide picture centered on (lat, lon),
         // or rejects when the mosaic can't supply one.
         function mosaicCutout(lat, lon) {
             mosaicManifest = mosaicManifest || getJson(MOSAIC + '/frames.json', { cache: 'no-store' });
@@ -798,7 +798,7 @@
                     var cv = document.createElement('canvas');
                     cv.width = cv.height = W;
                     var ctx = cv.getContext('2d', { willReadFrequently: true });
-                    ctx.imageSmoothingEnabled = false;        // the pixels are indices, not colours
+                    ctx.imageSmoothingEnabled = false;        // the pixels are indices, not colors
                     function level(z, index) {
                         var n = Math.pow(2, z), jobs = [];
                         var txA = Math.floor(x0 * n), txB = Math.floor((x0 + span) * n - 1e-9);

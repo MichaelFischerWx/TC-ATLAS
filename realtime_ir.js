@@ -15606,7 +15606,7 @@
     // and the western Indian Ocean at the edge of their disk or not at all
     // (the endpoint then has no picture). The mosaic does carry Meteosat-9
     // there, so those cards are cut from its tiles instead: a Web-Mercator
-    // square 20° of longitude wide, the same framing and colour table as the
+    // square 20° of longitude wide, the same framing and color table as the
     // JPEG. The home page's storm tiles do the same (index.html).
     function _irMet9IsNadir(lon) {
         var best = null, bestC = -2;
