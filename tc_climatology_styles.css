@@ -453,3 +453,17 @@ html.evo-only-mode #sub-evolution-modal .ace-modal-content {
 #sub-evolution-genesis .sub-gen-down { color: #2563eb; font-weight: 600; }
 [data-theme="dark"] #sub-evolution-genesis .sub-gen-up   { color: #f87171; }
 [data-theme="dark"] #sub-evolution-genesis .sub-gen-down { color: #60a5fa; }
+
+/* ── Chart toolbar sits in the panel's title row ─────────────────
+   Plotly draws its toolbar over the top-right corner of the chart,
+   which is where these charts keep their legends: the last legend
+   entry ("NA", "TD") ended up under the camera and zoom buttons.
+   Lifted into the title row, the toolbar has that row's empty right
+   side to itself. The title leaves room for it where a toolbar is
+   shown (touch devices get none). */
+.clim-panel { position: relative; }
+.clim-panel .modebar-container { top: -30px !important; padding-right: 0 !important; }
+.clim-panel .modebar { background: transparent !important; }
+@media (hover: hover) {
+    .clim-panel:has(.modebar-container) .clim-panel-title { padding-right: 190px; }
+}
