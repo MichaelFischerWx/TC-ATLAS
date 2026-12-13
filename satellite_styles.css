@@ -1158,6 +1158,20 @@
     background: #fbbf24;
     z-index: 2;
 }
+/* Credit on a thumbnail cut from the mosaic's Meteosat-9 imagery. */
+.qv-card-sat {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--map-ink);
+    background: var(--map-glass-soft);
+    pointer-events: none;
+    z-index: 2;
+}
 /* Locator: a small themed basemap with the storm's recent track +
    current position, giving the "where on Earth" context the zoomed IR
    thumbnail lacks. A canvas of basemap tiles + an SVG track, built by
