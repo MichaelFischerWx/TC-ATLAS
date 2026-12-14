@@ -562,7 +562,7 @@
             <h2 class="section-h" id="updates-title">Recent updates</h2>
             <a href="changelog.html">All updates <span aria-hidden="true">&rarr;</span></a>
         </div>
-        <!-- Filled from changelog.html (the one source): its newest three entries, as headlines. -->
+        <!-- Filled from changelog.html (the one source): three headlines, its pinned entries (data-home-pin) and the newest. -->
         <ul class="update-lines" id="changelog-latest" aria-live="polite"></ul>
     </section>
 
@@ -1010,7 +1010,7 @@
             .then(function () { if (timer) clearTimeout(timer); });
     })();
 
-    // ── Recent updates: headlines of the newest three changelog entries ──
+    // ── Recent updates: three changelog headlines, pinned ones first ──
     // changelog.html is the only place entries are written; if it can't be
     // read, the section keeps just its "All updates" link.
     (function () {
@@ -1020,12 +1020,22 @@
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
             .then(function (html) {
                 var doc = new DOMParser().parseFromString(html, 'text/html');
-                var entries = doc.querySelectorAll('#changelog > .changelog-entry');
+                var all = Array.prototype.filter.call(
+                    doc.querySelectorAll('#changelog > .changelog-entry'), function (e) {
+                        return e.querySelector('.changelog-date time') && e.querySelector('.changelog-text strong');
+                    });
+                // Entries marked data-home-pin always show; the newest of the
+                // rest fill the list to three. They keep the page's order
+                // (newest first).
+                var shown = all.filter(function (e) { return e.hasAttribute('data-home-pin'); }).slice(0, 3);
+                for (var k = 0; k < all.length && shown.length < 3; k++) {
+                    if (shown.indexOf(all[k]) < 0) shown.push(all[k]);
+                }
+                shown.sort(function (a, b) { return all.indexOf(a) - all.indexOf(b); });
                 var n = 0, lastDate = null;
-                for (var i = 0; i < entries.length && n < 3; i++) {
-                    var time = entries[i].querySelector('.changelog-date time');
-                    var lead = entries[i].querySelector('.changelog-text strong');
-                    if (!time || !lead) continue;
+                for (var i = 0; i < shown.length; i++) {
+                    var time = shown[i].querySelector('.changelog-date time');
+                    var lead = shown[i].querySelector('.changelog-text strong');
                     var li = document.createElement('li');
                     var a = document.createElement('a');
                     a.href = 'changelog.html';

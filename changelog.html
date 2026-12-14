@@ -73,9 +73,10 @@
         <h1 class="cl-title">Updates</h1>
         <p class="cl-desc">New data sources, analysis tools and fixes, newest first.</p>
 
-        <!-- ONE SOURCE: the home page shows the first three .changelog-entry
-             blocks of #changelog, so add new entries at the top and keep
-             the markup the same. -->
+        <!-- ONE SOURCE: the home page's Recent updates shows three entries
+             from #changelog: every one marked data-home-pin, then the newest
+             of the rest. Add new entries at the top and keep the markup the
+             same; drop data-home-pin to unpin an entry. -->
         <div class="changelog-list" id="changelog">
             <div class="changelog-entry">
                 <div class="changelog-date"><time datetime="2026-12-13">13 Dec 2026</time></div>
@@ -109,7 +110,7 @@
                 <div class="changelog-date"><time datetime="2026-11-19">19 Nov 2026</time></div>
                 <div class="changelog-text"><strong>Faster pages.</strong> The site&rsquo;s scripts and stylesheets are now served minified, about 45% fewer bytes to download, and best tracks come in a packed format a quarter of the size. TC Climatology&rsquo;s featured-view pictures are smaller too.</div>
             </div>
-            <div class="changelog-entry">
+            <div class="changelog-entry" data-home-pin>
                 <div class="changelog-date"><time datetime="2026-11-14">14 Nov 2026</time></div>
                 <div class="changelog-text"><strong>Rain from Google DeepMind&rsquo;s PARDIG.</strong> The Real-Time Monitor&rsquo;s Global Map has a new Rain mode: PARDIG, an experimental Google DeepMind estimate of rain rate from satellite imagery, drawn over the infrared from the same times. Storm cards add the storm-total rain within 500 km of the track. In the <a href="global_archive.html">Global Archive</a>, every storm since 2016 has its storm-total rain and hourly rain-rate snapshots that follow the infrared loop. Two days later, every rain readout and color bar also gave inches, and storm cards gained a rain-rate loop over the infrared. PARDIG is licensed under CC BY 4.0; see the <a href="about.html#deepmind-credits">data acknowledgements</a>.</div>
             </div>
@@ -185,7 +186,7 @@
                 <div class="changelog-date"><time datetime="2026-10-31">31 Oct 2026</time></div>
                 <div class="changelog-text"><strong>A redesigned Global Archive.</strong> The <a href="global_archive.html">Storm Browser</a> now lists every storm that matches your filters, sortable by date, intensity, ACE or 24-hour intensity change, each with a small wind trace. Hover a storm to light up its track, click to select it, or use the arrow keys. A name search lists exact matches first and zooms the map to them, and the filters fold into one panel with a year-range slider. The <a href="global_archive.html#tab=reanalysis">GHOST Reanalysis</a> tab gains a one-row toolbar with a Filters panel, a ranked leaderboard and a refreshed storm view. Shared <strong>Compare</strong> links now open with their charts drawn.</div>
             </div>
-            <div class="changelog-entry">
+            <div class="changelog-entry" data-home-pin>
                 <div class="changelog-date"><time datetime="2026-10-23">23 Oct 2026</time></div>
                 <div class="changelog-text"><strong>GHOST Reanalysis: a new model.</strong> The Global Archive&rsquo;s <a href="global_archive.html#tab=reanalysis">GHOST Reanalysis</a> estimates the intensity of 724 tropical cyclones from 1998 to 2025, in the Atlantic and the East, Central and West Pacific, from infrared satellite imagery and the large-scale environment alone. It uses no aircraft reconnaissance and no best-track intensity, so it can be checked against both. Its newest model adds a neural network that reads the infrared image to the wind estimate, and each frame now lists the pressure from every model member. Every value is held out: it comes from models that never saw that storm&rsquo;s year.</div>
             </div>
