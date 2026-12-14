@@ -78,6 +78,54 @@
              the markup the same. -->
         <div class="changelog-list" id="changelog">
             <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-12-13">13 Dec 2026</time></div>
+                <div class="changelog-text"><strong>Meteosat-9 pictures for Indian Ocean storms.</strong> GOES and Himawari see the western Indian Ocean and Africa only at the edge of their view, or not at all, so storms there, such as Bertrand, had no picture on the home page or in the <a href="realtime_ir.html#satellite">Storm Satellite</a> gallery. A storm that Meteosat-9 sees best now gets a picture cut from the global satellite mosaic&rsquo;s Meteosat-9 imagery, credited to EUMETSAT. Other storms are unchanged.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-12-13">13 Dec 2026</time></div>
+                <div class="changelog-text"><strong>One intensity color scale.</strong> Saffir-Simpson colors are now the same on every page, legends included: Category 3 is red, Category 4 magenta and Category 5 violet, where three similar reds were hard to tell apart. The <a href="archive_season.html">Global IR Archive</a> now colors all seven classes. In the <a href="global_archive.html">Global Archive</a>, Southern Hemisphere storms are listed by season, such as &ldquo;2026&ndash;27&rdquo;, instead of the year the season ends.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-12-09">9 Dec 2026</time></div>
+                <div class="changelog-text"><strong>SEAR on NHC&rsquo;s lowest-150-m wind.</strong> SEAR estimates the 10-m wind from reconnaissance flight-level wind. Its second step is now trained on dropsondes through 2025, using the definition of the lowest-150-m mean wind that NHC uses in its dropsonde messages. The real-time estimates on the <a href="realtime_ir.html#recon">Recon</a> tab, the SEAR layer in <a href="explorer.html">TC-RADAR</a> and the whole historical record in the Global Archive now use it. The Recon tab&rsquo;s verification table and the SEAR notes explain how SEAR does at high winds: no consistent bias at hurricane force, a typical miss of about 9&ndash;10 kt at 96 kt and above, and single storms that can be off by 10 kt or more.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-12-04">4 Dec 2026</time></div>
+                <div class="changelog-text"><strong>Precipitable water on the Global Map.</strong> The Global Map&rsquo;s environmental layers add precipitable water (total column water vapor) from GFS, beside mid-level relative humidity. Dry air fades to clear and moist air shows bright and warm.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-12-02">2 Dec 2026</time></div>
+                <div class="changelog-text"><strong>SEAR reanalysis.</strong> The Global Archive&rsquo;s <a href="global_archive.html#tab=sear">SEAR Surface Winds</a> tab now scores every reconnaissance flight from 1976 to 2025, and every vortex data message from 1989 to 2025, with the same model as the real-time SEAR product and the ERA5 environment it was trained on: 485 storms and 3,276 flights. Each value says what it rests on: the aircraft data, the center fix and the environment. Because passes rarely cross a storm&rsquo;s strongest wind, each storm also shows a likely strongest wind beside its SEAR maximum.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-12-02">2 Dec 2026</time></div>
+                <div class="changelog-text"><strong>12 h and 24 h rain totals.</strong> The Global Map&rsquo;s Rain mode adds 12 h and 24 h rain totals beside the rain rate, summed from PARDIG&rsquo;s 15-minute rates.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-11-19">19 Nov 2026</time></div>
+                <div class="changelog-text"><strong>Download TC-RADAR v4.0.</strong> The two TC-RADAR v4.0 files, the merged analyses (7.1 GB) and the swath analyses (10.6 GB), now download directly from tcatlas.org, with published checksums, from the <a href="tc_radar_readme.html">Download data &amp; docs</a> button on the explorer. The new documentation page describes every variable and has quick-start code for Python, MATLAB and ncdump.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-11-19">19 Nov 2026</time></div>
+                <div class="changelog-text"><strong>Faster pages.</strong> The site&rsquo;s scripts and stylesheets are now served minified, about 45% fewer bytes to download, and best tracks come in a packed format a quarter of the size. TC Climatology&rsquo;s featured-view pictures are smaller too.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-11-14">14 Nov 2026</time></div>
+                <div class="changelog-text"><strong>Rain from Google DeepMind&rsquo;s PARDIG.</strong> The Real-Time Monitor&rsquo;s Global Map has a new Rain mode: PARDIG, an experimental Google DeepMind estimate of rain rate from satellite imagery, drawn over the infrared from the same times. Storm cards add the storm-total rain within 500 km of the track. In the <a href="global_archive.html">Global Archive</a>, every storm since 2016 has its storm-total rain and hourly rain-rate snapshots that follow the infrared loop. Two days later, every rain readout and color bar also gave inches, and storm cards gained a rain-rate loop over the infrared. PARDIG is licensed under CC BY 4.0; see the <a href="about.html#deepmind-credits">data acknowledgements</a>.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-11-11">11 Nov 2026</time></div>
+                <div class="changelog-text"><strong>SEAR Surface Winds in the Global Archive.</strong> A new experimental <a href="global_archive.html#tab=sear">SEAR Surface Winds</a> tab shows SEAR&rsquo;s 10-m wind estimates along each reconnaissance flight in the historical record. Pick a storm and a flight to see SEAR next to the flight-level wind, SFMR and the best track, with each pass&rsquo;s maximum starred, on a map, around the storm center, or over the archive infrared image nearest the time.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-11-10">10 Nov 2026</time></div>
+                <div class="changelog-text"><strong>A globe view.</strong> The Global Map&rsquo;s new Globe button turns the map into a globe, with the Sun, Moon and stars in the sky, the night side shaded and lit by city lights, a tilt control and a Face the sun button. Infrared and visible imagery also now draw at full detail when you zoom in.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-11-08">8 Nov 2026</time></div>
+                <div class="changelog-text"><strong>Seasonal ACE pace by hemisphere and ENSO.</strong> On the <a href="realtime_ir.html#seasonal">Seasonal</a> tab, the ACE pace chart adds Northern Hemisphere, Southern Hemisphere and global totals, and can group past seasons by ENSO phase or by relative SST, so this season can be compared with similar ones. The tab is now laid out in three sections with one basin choice for the whole tab.</div>
+            </div>
+            <div class="changelog-entry">
                 <div class="changelog-date"><time datetime="2026-11-01">1 Nov 2026</time></div>
                 <div class="changelog-text"><strong>TC-RADAR v4.0: 2025 is in.</strong> The <a href="explorer.html">TC-RADAR</a> explorer now serves version 4.0 of the airborne Doppler radar archive: 1,640 swath and 474 merged analyses from 1997 to 2025, including Erin, Gabrielle, Imelda and Melissa from 2025 and Nestor from 2019. Best-track intensity comes from IBTrACS and the environmental fields (shear, humidity, potential intensity) from ERA5 via TC-PRIMED, so filter values differ slightly from v3m. Links to analyses shared before today still open the same analysis. Satellite and ERA5 panels are not yet available for the analyses new in v4.0.</div>
             </div>
@@ -136,6 +184,10 @@
             <div class="changelog-entry">
                 <div class="changelog-date"><time datetime="2026-10-31">31 Oct 2026</time></div>
                 <div class="changelog-text"><strong>A redesigned Global Archive.</strong> The <a href="global_archive.html">Storm Browser</a> now lists every storm that matches your filters, sortable by date, intensity, ACE or 24-hour intensity change, each with a small wind trace. Hover a storm to light up its track, click to select it, or use the arrow keys. A name search lists exact matches first and zooms the map to them, and the filters fold into one panel with a year-range slider. The <a href="global_archive.html#tab=reanalysis">GHOST Reanalysis</a> tab gains a one-row toolbar with a Filters panel, a ranked leaderboard and a refreshed storm view. Shared <strong>Compare</strong> links now open with their charts drawn.</div>
+            </div>
+            <div class="changelog-entry">
+                <div class="changelog-date"><time datetime="2026-10-23">23 Oct 2026</time></div>
+                <div class="changelog-text"><strong>GHOST Reanalysis: a new model.</strong> The Global Archive&rsquo;s <a href="global_archive.html#tab=reanalysis">GHOST Reanalysis</a> estimates the intensity of 724 tropical cyclones from 1998 to 2025, in the Atlantic and the East, Central and West Pacific, from infrared satellite imagery and the large-scale environment alone. It uses no aircraft reconnaissance and no best-track intensity, so it can be checked against both. Its newest model adds a neural network that reads the infrared image to the wind estimate, and each frame now lists the pressure from every model member. Every value is held out: it comes from models that never saw that storm&rsquo;s year.</div>
             </div>
             <div class="changelog-entry">
                 <div class="changelog-date"><time datetime="2026-10-09">9 Oct 2026</time></div>
